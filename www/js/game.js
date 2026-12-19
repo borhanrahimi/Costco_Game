@@ -8,6 +8,7 @@
   const DEPTH = .8;
   let VH=360, WORLD_VH=VH/DEPTH;
   const $ = id => document.getElementById(id);
+  const touchUI=matchMedia("(pointer: coarse)");
   const canvas = $("game"), ctx = canvas.getContext("2d");
   let VW = 600;
 
@@ -162,12 +163,17 @@
     if (dir === "left") return { l:x-48, r:x+28, t:y-34, b:y+4 };
     return { l:x-26, r:x+26, t:y-(dir === "up" ? 50 : 34), b:y+(dir === "down" ? 18 : 4) };
   }
+  let staffAccess=false;
+  function staffGate(x,y,self){
+    const door=x===111&&(y===24||y===25)||x===113&&(y===35||y===36);
+    return door&&(self!==player||(!staffAccess&&player.x<x*TS));
+  }
   function blocked(x, y, self){
     const box = footprint(x, y, self);
     const { l, r, t, b } = box;
     for (let ty = Math.floor(t/TS); ty <= Math.floor((b - .01)/TS); ty++)
       for (let tx = Math.floor(l/TS); tx <= Math.floor((r - .01)/TS); tx++)
-        if (isSolid(tx, ty)) return true;
+        if (isSolid(tx, ty)||staffGate(tx,ty,self)) return true;
     const others = [...npcs.filter(n => n !== self), ...vehicles.filter(v => v !== self && v !== driving)];
     if (self !== player && self !== driving) others.push(player);
     for (const o of others){
@@ -236,6 +242,10 @@
   function action(){
     if (state !== "play") return;
     if(home.active()){home.use();return;}
+    if(!talk.who&&!driving&&!staffAccess&&(shift.near(110,24,2)||shift.near(112,35,2))){
+      staffAccess=shift.s.badged=true;toast("Employee badge accepted");saveProgress();return;
+    }
+    if(!talk.who&&!story.active()&&jobs.mounted()){toast("Finish this job or return the equipment under Phone → Jobs.");return;}
     if(!talk.who&&atTruck()){home.drive(true);return;}
     if (talk.who){
       if (talk.typed < curLine().text.length){ talk.typed = curLine().text.length; return; }
@@ -266,7 +276,12 @@
       n.originalLines=n.lines;
       n.lines=script.map((text,i)=>({who:i===1?P.name:n.name,text}));
     }
-    const extra=script?null:shift.extra(n);
+    if(!script&&n.name==="Borhan"&&shift.s.peachFuzz){
+      n.originalLines=n.lines;
+      n.lines=[...n.lines,{who:"Borhan",text:"That mustache looks good on you, Preston!"},{who:"Preston",text:Math.random()<.5?"Thanks. I named the middle one after you.":"Careful. If I smile too hard I lose the third one."}];
+      blush=3;
+    }
+    const extra=script||n.originalLines?null:shift.extra(n);
     if(extra&&!n.randomCalloutConversation){
       n.originalLines=n.lines;
       n.lines=[...n.lines,{who:n.name,text:extra}];
@@ -446,6 +461,7 @@
       (player.x>111*TS&&player.x+player.y>199*TS);
   }
   function step(dt){
+    blush=Math.max(0,blush-dt);
     home.atmosphere(dt,outside());
     if(home.active()){
       home.step(dt);
@@ -459,6 +475,7 @@
       }
       return;
     }
+    staffAccess=!!shift.s.badged;
     const startX=player.x,startY=player.y;
     const k = Input.keys, st = Input.stick;
     let mx = (k.right?1:0) - (k.left?1:0), my = (k.down?1:0) - (k.up?1:0);
@@ -486,7 +503,8 @@
         if(vertical)mx=0;else my=0;
         throttle=Math.min(1,throttle+dt*3);
       }
-      const spd = SPEED * power * (driving?throttle:boost) * (driving ? (driving.speed || 1.5) * (reversing ? .6 : 1) : 1);
+      const pushing=jobs.mounted()&&!story.active();
+      const spd = SPEED * power * (driving?throttle:pushing ? .62 : boost) * (driving ? (driving.speed || 1.5) * (reversing ? .6 : 1) : 1);
       moveEntity(player, mx*spd, my*spd, dt);
       player.anim += Math.hypot(player.x - bx, player.y - by);
     }
@@ -494,7 +512,7 @@
     const traveled=Math.hypot(player.x-startX,player.y-startY);
     if(!player.moving)throttle=0;
     if(driving&&player.moving&&throttle>.7&&traveled===0){shift.crash();throttle=0;}
-    if(!talk.who){shift.tick(dt,traveled);floor.tick(dt);}
+    if(!talk.who){shift.tick(dt,traveled);floor.tick(dt);jobs.tick();}
     const wasCold = cold;
     cold = (M.coldRooms || []).some(room =>
       player.x >= room.x*TS && player.x < (room.x+room.w)*TS &&
@@ -800,7 +818,9 @@
       if(n.bubble)Sprites.thought(ctx,n.bubble,x,y-38);
     }
     story.draw(ctx,t);
-    if(!focus)floor.draw(ctx,t);
+    if(!focus){floor.draw(ctx,t);jobs.draw(ctx);}
+    for(const [x,y] of [[111,24],[113,35]])if(shift.near(x,y,5))
+      Sprites.nameTag(ctx,staffAccess?"STAFF • OPEN":"STAFF • TALK",x*TS,y*TS-12,"#23536b");
     const nearV = state === "play" && !talk.who ? nearestVehicle() : null;
     if (nearV && !nearestNpc()) Sprites.nameTag(ctx, "HOP ON", Math.round(nearV.px), Math.round(nearV.py) - 86, "#c68a1f");
     if (thought) Sprites.thought(ctx, thought, Math.round(player.x), Math.round(player.y) - (driving ? 72 : 54));
@@ -812,7 +832,7 @@
   }
 
   function drawPlayer(t){
-    const look={...playerLook,bulky:boostKind==="energy"&&boostT>0,
+    const look={...playerLook,blush:blush>0,bulky:boostKind==="energy"&&boostT>0,
       blink:t%4<.14,speaking:!!talk.who&&curLine().who===P.name&&Math.sin(t*24)>0,
       floorLight:Math.round(Math.sin(t*.42+player.x/160)*4)/4};
     if (!driving){
@@ -863,7 +883,7 @@
     stations.forEach(st => dot(st.px, st.py - 16, "#c0392b", Math.max(4, 4*u)));
     dot(player.x, player.y - 16, "#ff4b3a", Math.max(5, 6*u));
     const [,tx,ty]=shift.target();
-    if(shift.s.job>=0||story.active())dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
+    if(shift.s.job>=0||story.active()||shift.s.assignment)dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
     // Show the actual parked / driven location, including restored saves.
     vehicles.forEach(v => {
       dot(v.px, v.py, "#55d5ed", Math.max(5, 6*u));
@@ -886,6 +906,8 @@
   function setState(s){
     state = s;
     $("titleScreen").hidden = s !== "title";
+    $("phone").hidden=s!=="phone";
+    $("dashKeys").hidden=s!=="play"||!home.road();
     $("record").hidden=s!=="record";
     $("mapScreen").hidden = s !== "map";
     $("doneScreen").hidden = s !== "done";
@@ -900,12 +922,13 @@
       $("checklist").textContent=(story.active()?"JULY • "+story.target()[0]+"\nRegular shift paused\n\n":"")+shift.card();
     }
     if(s==="cinema")$("toast").hidden=true;
-    const touch = matchMedia("(pointer: coarse)").matches;
+    const touch = touchUI.matches;
+    $("stage").classList.toggle("playing",s==="play");
     $("talkBtn").hidden = !(touch && s === "play" && (npcs.length || stations.length || vehicles.length));
     $("keyhint").hidden = !(!touch && s === "play" && !talk.who);
     if (s !== "play") Input.reset();
   }
-  function start(){ Sound.unlock(); setState("play"); saveProgress(); requestWake(); }
+  function start(){ Sound.unlock();radio.unlock(); setState("play"); saveProgress(); requestWake(); }
 
   $("startBtn").onclick = start;
   $("mapBtn").onclick = toggleMap;
@@ -954,8 +977,20 @@
     if(state==="play")stockTime+=frame;
     focus=story.camera(frame);
     zoom+=((focus?.zoom||shift.s.zoom||1)-zoom)*(1-Math.exp(-6*frame));
+    const music=state==="play"&&home.road()&&!shift.s.disconnected&&!shift.s.paused&&shift.s.radio!==3;
+    radio.tick(music);
+    if(music&&shift.s.sing&&(singTime-=frame)<0){
+      singTime=.38;
+      singNote++;
+    }
     if(state==="play")displayTrip();
-    render(now / 1000);
+    if(state==="title"&&touchUI.matches)intro(now);
+    else render(now / 1000);
+    if(state==="play"&&wrist>0){wrist-=frame;drawWrist();}
+    if(music&&shift.s.sing&&!home.p.reverse){
+      Sprites.person(ctx,VW-33,52,"down",0,{...playerLook,speaking:singNote%2===0,friendlySmile:singNote%2===1});
+      ctx.fillStyle="#fff";ctx.font="bold 14px sans-serif";ctx.fillText("♫",VW-58,31+Math.sin(now/130)*3);
+    }
     requestAnimationFrame(loop);
   }
 
@@ -970,8 +1005,33 @@
   // Older saves may contain an entire edited outfit. Keep only the joke.
   delete shift.s.look;
   playerLook.peachFuzz=!!shift.s.peachFuzz;
-  const home=createStoneOak(shift,story,playerLook,saveProgress);
+  const intro=createIntro(story,playerLook);
+  const radio=createRadio(shift.s);
+  const home=createStoneOak(shift,story,playerLook,saveProgress,radio);
 
+  let blush=0,wrist=0,singNote=0,singTime=0;
+  const jobs=shift.jobs=createDepartments(shift,player,saveProgress,toast);
+  const phone=createPhone({shift,home,jobs,radio,save:saveProgress,toast,canvas,setState,look:playerLook});
+  phone.watch=()=>{wrist=3;};
+  function drawWrist(){
+    const show=Math.max(0,Math.min(1,(3-wrist)*3,wrist*3));
+    ctx.save();ctx.translate(VW/2,VH+85-184*show);ctx.rotate(-.35*(1-show)-.13);
+    const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+    r(-240,-30,320,72,"#e2a77c");r(-280,-36,221,90,"#de9f91");
+    for(let i=0;i<15;i++)r(-275+i*14,-36,3,90,"#fbe6d7");
+    for(let j=-53;j<49;j+=7){r(-29,j,58,7,"#82909e");r(-28,j,56,3,"#e0e3e3");}
+    r(-51,-36,102,75,"#c6ccd1");r(-46,-32,92,68,"#142330");r(-39,-11,78,31,"#b9cbc2");
+    ctx.textAlign="center";ctx.fillStyle="white";ctx.font="bold 12px monospace";ctx.fillText("CASIO A168",0,-17);
+    ctx.fillStyle="#182f2c";ctx.font="bold 22px monospace";ctx.fillText(home.clock(),0,12);ctx.restore();
+  }
+  function showPhone(){
+    if(state==="phone")phone.close();
+    else if(state==="play"&&!talk.who)phone.open();
+  }
+  $("phoneBtn").onclick=showPhone;
+  $("gear").onclick=home.gear;
+  $("leftSignal").onclick=()=>City.signal(home.p,-1);
+  $("rightSignal").onclick=()=>City.signal(home.p,1);
   let stockTime=shift.s.time,zoom=1,focus=null,returnScreen="title",draft;
   const adjustZoom=delta=>{
     shift.s.zoom=Math.max(.7,Math.min(1.8,(shift.s.zoom||1)+delta));
@@ -986,17 +1046,27 @@
   let cinematic=false;
   function displayTrip(){
     $("stage").classList.toggle("cinematic",cinematic);
+    if(touchUI.matches){
+      $("stage").classList.toggle("chatting",!!talk.who);
+      $("stage").classList.toggle("away",home.active());
+    }
     $("restoreHud").hidden=!cinematic;
+    $("dashKeys").hidden=!home.road();
+    const gear=home.p.reverse?"D":"R";
+    $("gear").textContent=touchUI.matches?gear:"V • "+gear;
+    $("radioBtn").hidden=!home.road();
     for(const id of ["mapBtn","radar","work"])$(id).hidden=home.active();
     if(home.active()){
       $("count").textContent=home.clock()+"  $"+shift.s.cash;
       $("energy").value=shift.s.energy;
-      $("task").textContent=home.prompt().replace("Space",matchMedia("(pointer: coarse)").matches?"USE":"Space");
-      $("talkBtn").textContent=home.road()?"HORN":"USE";
+      let prompt=home.prompt();
+      if(touchUI.matches)prompt=prompt.replace("Space",home.p.parking?"PARK":"USE").replace("V drive","D to drive").replace("Hold →","Drag right");
+      $("task").textContent=prompt;
+      $("talkBtn").textContent=home.road()?(home.p.parking?"PARK":"HORN"):"USE";
       $("talkBtn").setAttribute("aria-label",$("talkBtn").textContent);
     }
     $("keyhint").style.display=home.road()?"none":"";
-    $("keyhint").textContent=home.active()?(home.road()?"W accelerate · S brake · A/D steer · Space horn":"WASD to walk · Space to use"):
+    $("keyhint").textContent=home.p.place==="window"?"D to pull forward · Space to order":home.active()?(home.road()?"W accelerate · S brake · A/D steer · Space horn":"WASD to walk · Space to use"):
       atTruck()?"Space to drive home · F for work":"WASD to walk · Space to talk · M map · H hide HUD";
   }
   $("stone-oak").onclick=()=>{
@@ -1020,7 +1090,7 @@
     }
     rect(90,19,57,46,"#788493");rect(92,20,53,42,"#d8dee1");
     rect(95,23,47,36,"#172634");rect(98,34,41,17,"#b2c3b1");
-    g.textAlign="center";g.fillStyle="#fff";g.font="bold 7px monospace";g.fillText("CASIO",118,31);
+    g.textAlign="center";g.fillStyle="#fff";g.font="bold 6px monospace";g.fillText("CASIO A168",118,31);
     g.fillStyle="#142a27";g.font="bold 12px monospace";g.fillText(home.clock(),118,47);
     $("fuzz").textContent=draft.peachFuzz?"Mustache • three hairs":"Mustache • clean shaven";
   }
@@ -1036,6 +1106,11 @@
   function work(){
     if(state!=="play"||talk.who||home.active())return;
     if(story.active()){if(driving)toast("Hop off to help Lou");else story.work();return;}
+    if(shift.s.assignment){
+      if(driving)toast("Hop off the forklift first.");
+      else jobs.work();
+      return;
+    }
     shift.work();
   }
   function badge(){
@@ -1046,20 +1121,38 @@
   $("badge").onclick=$("resume").onclick=badge;
   addEventListener("keydown",e=>{
     if(state==="play"&&["Equal","Minus"].includes(e.code))adjustZoom(e.code==="Equal" ? .1 : -.1);
+    if(!e.repeat&&(e.code==="KeyP"||e.code==="Escape"&&state==="phone"))showPhone();
+    if(state==="play"&&!talk.who&&!e.repeat){
+      if(e.code==="KeyT")phone.watch();
+      if(home.road()){
+        if(e.code==="KeyV")home.gear();
+        if(e.code==="KeyZ"||e.code==="KeyX")City.signal(home.p,e.code==="KeyZ"?-1:1);
+      }
+    }
+    if(state==="play"&&home.road()&&!e.repeat&&e.code==="KeyR")radio.cycle();
     if(state==="play"&&!e.repeat&&e.code==="KeyH")cinematic=!cinematic;
     if(!e.repeat&&e.code==="KeyF")work();
     if(!e.repeat&&e.code==="KeyI")badge();
   });
+  if(touchUI.matches){
+    $("leftSignal").textContent="◀";$("rightSignal").textContent="▶";
+    $("leftSignal").setAttribute("aria-label","Signal left");
+    $("rightSignal").setAttribute("aria-label","Signal right");
+    $("gear").setAttribute("aria-label","Switch between reverse and drive");
+    $("welcome").textContent=savedProgress?"Day "+shift.s.day+"  •  "+home.clock()+"  •  $"+shift.s.cash:
+      "Drag to move. Tap Work at the gold marker.";
+  }
   if (savedProgress) $("startBtn").textContent = home.active()?"Continue":"Continue shift";
   buildMini();
   setState("title");
+  $("titleScreen").setAttribute("data-loading","false");
   requestAnimationFrame(loop);
 
   // Handy for testing in the browser console: Game.debug.teleport(20, 10)
   Game.debug = {
     teleport(x, y){ player.x = (x + .5) * TS; player.y = (y + 1) * TS - 2; cam.x = player.x - VW/2; cam.y = player.y - WORLD_VH/2; },
     where(){ return { x: Math.floor(player.x / TS), y: Math.floor((player.y - 2) / TS) }; },
-    home, story, shift, floor, render, step, get cold(){ return cold; }, get thought(){ return thought; },
+    phone, jobs, home, story, shift, floor, render, step, get cold(){ return cold; }, get thought(){ return thought; },
     blocked, footprint, move: moveEntity, get vehicles(){ return vehicles; }, get driving(){ return driving; },
     get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, talk: () => action(),
   };

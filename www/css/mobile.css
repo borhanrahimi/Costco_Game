@@ -1,0 +1,140 @@
+.openingArt, .mobileOnly, .hud svg, #restStick {display:none}
+
+/* Keep desktop controls and menus independent of the phone layout. */
+@media (pointer:coarse) {
+  #stage {
+    --gap:12px;
+    --top:max(10px,env(safe-area-inset-top));
+    --left:max(var(--gap),env(safe-area-inset-left));
+    --right:max(var(--gap),env(safe-area-inset-right));
+    --bottom:max(14px,env(safe-area-inset-bottom));
+    --panel:rgba(13,25,44,.92);
+    --edge:1px solid #ffffff30;
+    --gold:#ffcb61;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #stage button {touch-action:manipulation}
+  #stage button:active {filter:brightness(1.22)}
+  #titleScreen {
+    box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;
+    background:#0e1626;padding:var(--top) var(--right) var(--bottom) var(--left);
+    overflow:auto;touch-action:pan-y;
+  }
+  #titleScreen .title-portrait,#titleScreen .eyebrow,#titleScreen p {display:none}
+  #titleScreen h1 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .openingArt {display:block;position:relative;width:min(100vw,65dvh,600px);align-self:center;flex:none}
+  #opening {width:100%;image-rendering:pixelated;mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 96%,transparent)}
+  .wordmark {
+    position:absolute;top:3%;left:0;right:0;text-align:center;transform:skew(-8deg);
+    font:1000 min(9.6vw,6.24dvh,58px)/.96 Arial,sans-serif;letter-spacing:-.055em;
+    color:#fff3d6;text-shadow:0 .07em #bc433c,0 .14em #171831;
+    -webkit-text-stroke:.022em currentColor;
+  }
+  .wordmark small {display:block;margin-bottom:1em;color:#ffdca0;font:700 .28em var(--display);letter-spacing:.19em;-webkit-text-stroke:0;text-shadow:none}
+  .wordmark b {display:block;font-size:1.53em;letter-spacing:-.045em;color:#ffcb56}
+  #titleScreen[data-loading=""] button {visibility:hidden}
+  #titleScreen .card {
+    width:min(100%,390px);align-self:center;flex:none;display:grid;grid-template-columns:1fr 1fr;
+    max-height:none;overflow:visible;gap:12px;box-sizing:border-box;padding:12px 8px;
+  }
+  #welcome {display:block;grid-column:1/-1;font:500 14px var(--body);color:#c5cfe1;line-height:1.45}
+  #titleScreen .btn,#create {width:100%;min-height:52px;border-radius:14px;border:var(--edge);font:700 14px var(--body);letter-spacing:0;background:#203452;color:#fff;box-shadow:0 3px 0 #070e1a;padding:10px 6px}
+  #titleScreen #startBtn {grid-column:1/-1;background:var(--gold);color:#192031;font:850 19px var(--body);box-shadow:0 4px #bf7739;min-height:57px}
+  #startBtn::after {content:"  ▶";font-size:.74em}
+  #titleScreen #create {grid-column:1/-1;min-height:44px;background:none;border:0;box-shadow:none;color:#ffd993}
+  #hud {top:var(--top);left:var(--left);right:var(--right);gap:6px;font:700 12px var(--body);text-shadow:none;letter-spacing:0}
+  #hud .stat {
+    min-width:110px;
+    min-height:44px;box-sizing:border-box;background:var(--panel);padding:6px 12px 14px;
+    border-radius:13px;white-space:pre;font-size:12px;letter-spacing:.02em;border:var(--edge);
+  }
+  #hud .bubble,#hud #dogStat {display:none}
+  #energy {appearance:none;position:absolute;top:31px;left:12px;height:5px;width:86px;background:#354257;border-radius:6px;overflow:hidden}
+  #energy::-webkit-progress-bar {background:#354257}
+  #energy::-webkit-progress-value {background:#6bddb1}
+  .hudbtn,#dashKeys .hudbtn {border-radius:13px;font:700 13px var(--body);letter-spacing:0;border:var(--edge);background:var(--panel)}
+  #phoneBtn,#badge,#mapBtn {display:grid;justify-items:center;align-content:center;gap:1px;min-width:46px;padding:0 4px;font:750 9px var(--body)}
+  .hud svg {display:block;width:21px;height:21px;fill:none;stroke:#ffdd94;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  #task {
+    top:52px;background:var(--panel);border-radius:10px;border-left:3px solid var(--gold);
+    max-width:calc(100% - 117px);padding:8px 10px;font:650 13px/1.35 var(--body);color:#fff4d5;
+  }
+  .away #task {max-width:min(77%,280px)}
+  #radar {top:52px;width:86px;border:2px solid #fff9;border-radius:9px;box-shadow:0 2px 7px #07112133}
+  .talk,#work {
+    position:fixed;right:calc(var(--right) + 6px);bottom:calc(var(--bottom) + 14px);
+    width:82px;height:82px;border-radius:50%;border:2px solid #fff8;background:#192e48ed;
+    box-shadow:0 5px #081325a6,inset 0 2px #ffffff2b;
+    font:800 14px var(--body);letter-spacing:.025em;color:#fff;
+  }
+  .talk.ready,.away .talk {background:#ffcb61;color:#141d2a;border-color:#ffe5a9}
+  #work {width:66px;height:66px;bottom:calc(var(--bottom) + 70px);right:calc(var(--right) + 87px);font-size:12px;background:#ac303aee}
+  .stick,#restStick {
+    width:100px;height:100px;box-sizing:border-box;background:#12203799;
+    border:2px solid #ffffff85;border-radius:50%;pointer-events:none;
+  }
+  #restStick {position:absolute;left:calc(var(--left) + 10px);bottom:calc(var(--bottom) + 15px)}
+  .playing:not(.cinematic):not(.chatting) #stick[hidden]+#restStick {display:grid;place-items:center}
+  #restStick i,.knob {width:46px;height:46px;box-sizing:border-box;background:#ffe5aecc;border-radius:50%;border:2px solid #fff7;box-shadow:0 2px 6px #0003}
+  .stick {margin:-50px 0 0 -50px}
+  .knob {margin:-23px 0 0 -23px}
+  .chatting #hud,.chatting #talkBtn {visibility:hidden}
+  .dialog {left:var(--left);right:var(--right);bottom:calc(var(--bottom) + 6px);border-radius:14px;gap:10px;padding:14px 12px 26px;max-height:58dvh}
+  .dialog .portrait {width:54px;height:54px;border-radius:9px}
+  .dialog .line {font-size:16px;line-height:1.35}
+  #dashKeys {bottom:calc(var(--bottom) + 126px);right:var(--right);gap:5px}
+  #dashKeys button {min-width:48px;font-size:15px;padding:0 8px}
+  #radioBtn {max-width:65px;font-size:11px;padding:0 6px}
+  #toast {border-radius:12px;font:650 14px/1.35 var(--body);letter-spacing:0}
+  #phone,#record,#creator,#mapScreen,#doneScreen {
+    padding:var(--top) var(--right) var(--bottom) var(--left);box-sizing:border-box;
+    background:#081225b8;backdrop-filter:blur(5px);grid-template-rows:minmax(0,1fr);
+  }
+  .handset,#record .card,#creator .card {
+    box-sizing:border-box;max-height:100%;width:min(100%,415px);border-radius:24px;
+    background:linear-gradient(155deg,#203f61,#101d32);border:var(--edge);color:white;
+  }
+  #phone .handset {height:min(100%,660px)}
+  .handset header button {min-width:52px;height:48px}
+  #apps .appBtn {min-height:48px;font-size:15px}
+  #apps .appIcon {font-size:13px;min-height:83px}
+  #record .card,#creator .card {padding:14px;gap:10px;display:flex;flex-direction:column;align-items:center;overflow:auto;touch-action:pan-y}
+  #record .row,#creator .row {width:100%;flex:none}
+  #record .row>* ,#creator .row>* {flex:1;padding:6px;font-size:13px}
+  #record #checklist {width:100%;min-height:105px;max-height:35dvh;line-height:1.65;font:550 14px/1.55 var(--body);color:#f1f5ff}
+  #record small {color:#c7d7eb}
+  #record .btn,#creator .btn {border-radius:12px;font:750 16px var(--body);width:100%;min-height:46px}
+  #record .btn {padding:8px}
+  #preview {height:auto;flex:none}
+  #cinema .sceneText {padding-left:var(--left);padding-right:var(--right)}
+  @media (orientation:landscape) {
+    #titleScreen {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;grid-template-rows:minmax(0,1fr)}
+    .openingArt {width:min(100%,118dvh)}
+    .wordmark {font-size:min(4.4vw,10.5dvh)}
+    #titleScreen .card {padding:4px;gap:9px;max-height:100%;overflow:auto}
+    #titleScreen #startBtn {min-height:50px}
+    #titleScreen .secondary {min-height:47px}
+    #task {max-width:min(40vw,300px);font-size:12px}
+    .talk {width:68px;height:68px}
+    #work {width:58px;height:58px;right:calc(var(--right) + 80px);bottom:calc(var(--bottom) + 50px)}
+    .stick,#restStick {width:88px;height:88px}
+    .stick {margin:-44px 0 0 -44px}
+    #dashKeys {right:calc(var(--right) + 88px);bottom:calc(var(--bottom) + 18px)}
+    #radar {width:72px}
+    #record .card {display:grid;grid-template-columns:1fr 1fr;max-width:690px;width:100%;gap:6px 10px}
+    #record #checklist {grid-row:1/7;max-height:100%;align-self:stretch}
+    #record small {font-size:11px}
+    #phone .handset {width:min(100%,590px)}
+    #phone .handset h2 {font-size:18px;margin:4px 16px}
+    #apps.tiles {grid-template-columns:repeat(5,minmax(0,1fr))}
+    #apps .appIcon {min-height:68px;padding:4px 0}
+    #creator .card {display:grid;grid-template-columns:1fr 1fr;width:min(100%,550px)}
+    #creator #preview {width:100%;grid-column:1;grid-row:1/5}
+  }
+  @media (orientation:portrait) and (max-height:680px){
+    .openingArt {width: min(100vw,59dvh)}
+    .wordmark {font-size:5.6dvh}
+    #titleScreen .card {gap:8px;padding:6px}
+    #titleScreen .btn,#titleScreen #startBtn {min-height:46px}
+  }
+}

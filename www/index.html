@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Preston's Shift">
   <title>Preston's Shift</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/mobile.css">
 </head>
 <body>
   <div id="stage">
@@ -16,17 +17,20 @@
     <div id="touch"></div>
     <div class="stick" id="stick" hidden><div class="knob" id="knob"></div></div>
 
+    <div id="restStick" aria-hidden="true"><i></i></div>
     <div class="hud" id="hud" hidden>
       <div class="stat"><span class="bubble"></span><span id="count">0/0</span></div>
       <div class="stat" id="dogStat" hidden><span class="hotdog-icon"></span><span id="dogs">0</span></div>
       <progress id="energy" max="100" value="100" aria-label="Energy"></progress>
       <div class="spacer"></div>
-      <button class="hudbtn" id="badge">ID</button>
+      <button class="hudbtn" id="radioBtn" hidden>♫</button>
+      <button class="hudbtn" id="phoneBtn" aria-label="Open phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>PHONE</button>
+      <button class="hudbtn" id="badge" aria-label="Employee ID"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8.5" cy="10" r="2"/><path d="M5 16q3-5 7 0m2-6h5m-5 4h4"/></svg>ID</button>
       <button class="hudbtn" id="work">WORK</button>
       <div id="task"></div>
       <canvas id="radar" width="136" height="102"></canvas>
       <canvas id="baseMap" hidden></canvas>
-      <button class="hudbtn" id="mapBtn">MAP</button>
+      <button class="hudbtn" id="mapBtn" aria-label="Warehouse map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>MAP</button>
     </div>
 
     <button class="talk" id="talkBtn" hidden aria-label="Talk">TALK</button>
@@ -43,12 +47,17 @@
     </div>
 
     <button class="hudbtn" id="restoreHud" aria-label="Show HUD" hidden>◉</button>
-    <div class="overlay" id="titleScreen">
+    <div class="overlay" id="titleScreen" data-loading>
+      <div class="openingArt">
+        <canvas id="opening" width="360" height="260" aria-hidden="true"></canvas>
+        <div class="wordmark" aria-hidden="true"><small>★  SAN ANTONIO, TX  ★</small>PRESTON’S<b>SHIFT</b></div>
+      </div>
       <div class="card">
         <img class="title-portrait" id="titlePortrait" alt="Preston" hidden>
         <div class="eyebrow">Open to close</div>
         <h1>Preston's<br>Shift</h1>
         <p>Follow the gold marker. Use F or WORK for tasks and forks, Space or TALK for people and vehicles. Check ID for your shift list.</p>
+        <div id="welcome" class="mobileOnly">Loading San Antonio…</div>
         <button class="btn" id="startBtn">Clock in</button>
         <button class="btn secondary" id="stone-oak">Stone Oak • Home</button>
         <button class="btn secondary" id="july">Christmas in July</button>
@@ -56,15 +65,29 @@
       </div>
     </div>
 
+    <div id="dashKeys" hidden>
+      <button id="leftSignal" class="hudbtn">◀ Z</button>
+      <button id="gear" class="hudbtn">V • R</button>
+      <button id="rightSignal" class="hudbtn">X ▶</button>
+    </div>
+    <div class="overlay" id="phone" hidden>
+      <section class="handset">
+        <header><button id="appBack" aria-label="Phone home">⌂</button><span id="phoneTime"></span><button id="appClose" aria-label="Close phone">×</button></header>
+        <h2 id="appName"></h2>
+        <div id="apps"></div>
+      </section>
+    </div>
     <div class="overlay" id="record" hidden>
       <div class="card"><pre id="checklist"></pre><div class="row"><button id="toggleStory" class="hudbtn">July story</button><button id="edit" class="hudbtn">Preston</button></div>
         <div class="row"><button id="out" class="hudbtn">− Zoom</button><button id="in" class="hudbtn">+ Zoom</button></div>
         <div class="row"><button id="weather" class="hudbtn">Weather</button><button id="hideHud" class="hudbtn">Hide HUD</button></div>
+        <div class="row"><button id="station" class="hudbtn"></button><label id="musicLabel" for="musicFiles" class="hudbtn"></label><input type="file" id="musicFiles" accept="audio/*" multiple hidden></div>
+        <small id="musicInfo"></small>
         <button id="resume" class="btn">Back to work</button></div>
     </div>
     <div id="cinema" hidden><div class="sceneText"><strong id="sceneName"></strong><p id="caption"></p><button id="nextScene" class="hudbtn">Continue ▸</button></div></div>
     <div class="overlay" id="creator" hidden><div class="card">
-      <div class="eyebrow">Preston • Casio A68</div>
+      <div class="eyebrow">Preston • Casio A168</div>
       <canvas id="preview" width="160" height="86"></canvas>
       <p>A gift from Borhan. The mustache took longer.</p>
       <button id="fuzz" class="hudbtn"></button>
@@ -125,8 +148,14 @@
   <script src="js/shift.js"></script>
   <script src="js/floor.js"></script>
   <script src="js/story.js"></script>
+  <script src="js/radio.js"></script>
+  <script src="js/city.js"></script>
+  <script src="js/district.js"></script>
   <script src="js/cockpit.js"></script>
   <script src="js/stone-oak.js"></script>
+  <script src="js/departments.js"></script>
+  <script src="js/phone.js"></script>
+  <script src="js/intro.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

@@ -16,7 +16,24 @@ Choose **Christmas in July** on the title screen or **ID → July story** during
 
 Choose **Stone Oak • Home** on the title screen. Walk to the bed to sleep until 7 AM or the kitchen to eat. Use **Space / USE** at the exit and beside the Tacoma. Both trips use a driver’s-eye view. Hold **W / ↑** to accelerate, **S / ↓** to brake, **A / D** to steer and **Space** to honk. On a touchscreen, drag up to drive, down to brake and sideways to steer. To leave work, stand beside the Tacoma in the south lot and use **Space / DRIVE**. Your shift pauses while away.
 
-Open **ID → Preston** to see the Casio A68 Borhan gave him. The only appearance option adds three faint mustache hairs. The clock follows game time. Use **ID → Weather** to cycle through automatic weather, clear skies, rain and storms. **H** or **ID → Hide HUD** hides the interface. Press **H** again or tap the small circle to restore it. Zoom the warehouse with the mouse wheel, **+ / −**, or the zoom buttons under **ID**.
+Open **ID → Preston** to see the Casio A168 Borhan gave him. The only appearance option adds three faint mustache hairs. The clock follows game time. Use **ID → Weather** to cycle through automatic weather, clear skies, rain and storms. **H** or **ID → Hide HUD** hides the interface. Press **H** again or tap the small circle to restore it. Zoom the warehouse with the mouse wheel, **+ / −**, or the zoom buttons under **ID**.
+
+### Tacoma radio
+
+The drive is a stylized route through San Antonio, Texas. Press **R** or tap the music button while driving to switch between three presets and radio off. Preston’s first favorite is The Weeknd, followed by Kendrick Lamar and a loud mix. Each plays an original instrumental until you supply tracks. No commercial recordings are bundled.
+
+Open **ID**, cycle **Preset** to the artist or mix you want, then choose **Add music** to select one or more local audio files. They play in order during the drive and stay in that tab until you reload. The game remembers the selected preset.
+
+### Phone and city guide
+
+Open **PHONE / P** while playing. The game pauses while you use the phone. **P** or **Esc** closes it.
+
+- **GPS** sets a destination for the Tacoma. The map represents a fictional network of short San Antonio drives and walking areas. Pick Stone Oak, the warehouse, Blanco Road, Loop 1604, Downtown, the River Walk or Whataburger. At the River Walk, use the sign to leave. At the drive-through, hold right until the truck reaches the window, order with Space, then pull forward.
+- **Z / X** signal left or right. Signal near the first light for Blanco Road or Loop 1604 and near the second for Downtown or the River Walk. Unsignaled junctions keep the GPS destination. The Tacoma slows automatically for red lights, construction and traffic.
+- **V** switches between drive and reverse. Use the up arrow in reverse to back up. Manual parking is optional under GPS. Align the yellow mark with the green zone using left/right, stop and press Space or PARK.
+- **Messages** has local, scripted quick replies and a coworker group. **Bank** lists in-game earnings and purchases. **Schedule** shows suggested daily coverage. **Camera** captures the game canvas. **Gallery** stores up to 12 photos in the current browser.
+- **Music** controls the simulated Bluetooth player and wordless sing-along. **T** checks the Casio. Approach the mirror between the bed and TV at home to inspect Preston’s mustache.
+- **Jobs** selects a warehouse assignment. Walk to the marker and press **F / WORK**. Choose groceries to scan, prepare a recipe, check cards or compare receipts. At receiving, pick up and drop off pallets at the markers. Drive the scrubber over all five spills. **Space / TALK** scans Preston’s badge outside the break room and office. Each job earns $8 and 15 XP. Return to the shift list in Jobs to cancel an assignment.
 
 ### Your first shift
 
@@ -124,7 +141,7 @@ Preston's was made with `--crop 150,799,879` from `design/preston-photo.jpg`. A 
 
 The game is drawn in a 3/4 view: racks, coolers and counters stand up off the floor, and Preston can walk behind them. Racks fill themselves with different products bay by bay (water, paper towels, cereal, detergent, cans, snacks, coffee, wine, pet food, TVs, cases, diapers). All of that art lives in `www/js/tiles.js`.
 
-The active map is a **136-by-90-tile temporary simplified editing view**, with the entrance at the southeast and services on the east wall. Earlier full-warehouse generation remains in the file but is deliberately cleared in many areas. Preston starts near the southeast entrance. Preserve the final editing pass and approved positions when adding details; do not restore the full warehouse blindly. See [the stability review](docs/stability-review.md) for implemented sections, reference gaps and manual checks.
+The active map is a **136-by-102-tile warehouse and parking lot**. Preston starts near the southeast entrance, with services along the east wall. See [the stability review](docs/stability-review.md) for implemented sections, reference gaps and manual checks.
 
 Open `www/maps/warehouse.js`. Each letter is one square:
 

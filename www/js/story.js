@@ -44,7 +44,7 @@ window.createStory=({shift,people,playerLook,save,setState,toast})=>{
       s.chapter++;
       if(!active()){
         s.storyOn=false;
-        if(!s.julyDone){s.xp+=75;s.cash+=30;s.julyDone=true;toast("July dinner • +75 XP and $30");}
+        if(!s.julyDone){s.xp+=75;s.cash+=30;s.ledger??=[];s.ledger.unshift(["July dinner",30]);s.julyDone=true;toast("July dinner • +75 XP and $30");}
       }
     }
     shot=-1;setState("play");save();

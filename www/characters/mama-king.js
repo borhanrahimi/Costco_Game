@@ -2,6 +2,16 @@
 (() => {
   const conversations = [
     [
+      {who:"Mama King",text:"I heard you singing all the way from the parking lot."},
+      {who:"Preston",text:"That was the radio."},
+      {who:"Mama King",text:"The radio doesn't stop to ask me for gas money."},
+    ],
+    [
+      {who:"Mama King",text:"Can I borrow your truck for one little thing?"},
+      {who:"Preston",text:"How little?"},
+      {who:"Mama King",text:"A dining room. The chairs stack."},
+    ],
+    [
       {who:"Mama King",text:"Preston! Did you eat something besides a hot dog today?"},
       {who:"Preston",text:"I had two hot dogs. That's variety."},
       {who:"Mama King",text:"I'm buying you vegetables. This isn't a negotiation."},

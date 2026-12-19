@@ -281,6 +281,7 @@ window.Sprites = (() => {
       }
       if(L.speaking){r(side?15:10,14,4,3,"#642f29");r(side?16:11,16,2,1,"#ed8279");}
     }
+    if(L.blush&&dir==="down"){r(6,13,3,2,"#de7971");r(15,13,3,2,"#de7971");}
     if(L.casio){
       const x=side?11+sw*2:dir==="up"?2:19, y=side?29:dir==="up"?29+sw:29-sw;
       r(x-1,y,5,2,"#818a94");r(x,y-1,3,3,"#e1e4e5");r(x,y,3,1,"#334247");

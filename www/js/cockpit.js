@@ -1,6 +1,6 @@
 // Windshield and interior share a virtual dashboard coordinate system.
 // Roadside objects are projected from their distance ahead of the cab.
-window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky) => {
+window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
   g.save();
   const unit=Math.min(w/450,h/350),W=w/unit,H=h/unit;
   g.scale(unit,unit);
@@ -23,7 +23,10 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky) => {
   const pt=(k,side)=>[center(k)+side*k,horizon+depth*k];
   const band=(l,r,c,a=0,b=1.12)=>poly(c,...pt(a,l),...pt(a,r),...pt(b,r),...pt(b,l));
   rect(0,0,W,dash,grad(0,horizon,rain>1?"#607e94":"#428fc2",rain>1?"#c0c7c6":"#ffebc2"));
-  if(rain===1)dot(mid-128,horizon-58,18,"#fff5cb");
+  if(p.sunset){
+    g.save();g.globalAlpha=p.sunset;rect(0,0,W,horizon,grad(0,horizon,"#764683","#ff9b49"));g.restore();
+  }
+  if(rain===1&&dark<.99)dot(mid-128,horizon-58+40*p.sunset,18,"#fff5cb");
   for(let i=0;i<8;i++){
     const x=(i*167+W-dist*.011)%(W+180)-90,y=horizon*(.2+(i%5)*.13);
     g.save();g.globalAlpha=.3;
@@ -35,6 +38,29 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky) => {
     dot(x,horizon+21,36+12*Math.sin(i*7),"#758e83");
     dot(x+20,horizon+19,29+9*Math.cos(i*4),"#405e55");
   }
+  // A compressed San Antonio skyline beyond the oak-lined north side.
+  g.save();g.translate(vanish+Math.sin(dist/1250)*6,horizon);
+  const farScale=p.toHome ? .58 : .84;
+  g.scale(farScale,farScale);
+  for(let i=-13;i<=13;i++){
+    const height=16+Math.floor(17*(Math.sin(i*14)+1));
+    const x=i*10;
+    rect(x,-height,11,height,i%3?"#778995":"#566b7b");
+    for(let j=4;j<height;j+=5)rect(x+1,j-height,8,1,dark>.25&&j%3?"#ffdb83":"#9cabb2");
+  }
+  // Stepped office towers and the copper crown of the Tower Life Building.
+  for(const [x,y,b,c] of [[-41,65,24,"#757a80"],[-37,72,16,"#87939c"],[8,56,15,"#7b7165"],[24,59,19,"#627889"]]){
+    rect(x,-y,b,y,c);
+    for(let j=4;j<y;j+=4)rect(x+2,j-y,b-4,1,dark>.25?"#efca81":"#afb6b6");
+  }
+  poly("#45695f",7,-56,16,-76,24,-56);rect(15,-82,1,10,"#565664");
+  // Tower of the Americas observation deck and antenna.
+  rect(61,-99,5,99,"#a79282");rect(63,-125,1,35,"#5b6670");
+  poly("#6c747d",51,-98,76,-98,70,-87,57,-87);
+  rect(49,-103,29,6,"#a59a90");rect(50,-100,27,3,"#354b59");
+  rect(54,-106,19,3,"#bdafa1");rect(59,-111,9,6,"#68747b");
+  dot(63,-125,1.4,"#e06c42");
+  g.restore();
   rect(0,horizon,W,depth+16,"#8c9e5e");
   band(-205,205,"#cec9ad");band(-188,188,rain>1?"#414e5e":"#555961");
   for(const side of [-178,178])band(side-2,side+2,"#f2f0d9");
@@ -54,30 +80,48 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky) => {
     for(const side of [-1,1]){
       const [x,y]=pt(k,side*242);
       g.save();g.translate(x,y);g.scale(k,k);
-      if((i+(side===1?2:0))%5===1){
-        rect(-65,-74,130,74,"#c4a17c");
+      // Leave a clear approach to the green direction signs.
+      if(side===1&&i%11>=3&&i%11<=5){
+        rect(-12,-10,27,10,"#747e41");
+      }else if((i+(side===1?2:0))%5===1){
+        // Limestone residences with terracotta roof tiles.
+        rect(-65,-74,130,74,"#dac5a3");
         for(let j=-68;j<0;j+=8)rect(-65,j,130,1,"#ad8467");
-        poly("#644336",-78,-74,0,-119,78,-74);
+        poly("#994729",-78,-74,0,-119,78,-74);
+        for(let j=0;j<4;j++)rect(-71+j*16,-78-j*9,142-j*32,3,"#bc663e");
+        for(let j=0;j<8;j++)rect(-53+j%2*14,-68+j*8,1,8,"#b79c7e");
         for(const a of [-48,21])rect(a,-57,27,37,dark>.3?"#ffd680":"#567184");
         rect(-11,-40,22,40,"#543c33");
         for(const a of [-35,34])rect(a,-57,2,37,"#d8c9ab");
         rect(-48,-39,27,2,"#d8c9ab");rect(21,-39,27,2,"#d8c9ab");
       }else{
-        rect(-9,-123,18,123,"#5b483b");
-        for(const [dx,dy,r,c] of [[0,-136,59,"#284c39"],[27,-133,38,"#376341"],[-20,-154,37,"#547b46"],[5,-174,21,"#719051"]])dot(dx,dy,r,c);
+        rect(-9,-106,18,106,"#5b483b");
+        line(-1,-37,-53,-95,11,"#5b483b");line(0,-46,58,-88,10,"#69503b");
+        dot(-55,-106,39,"#395e3e");dot(57,-98,38,"#375b37");
+        dot(36,-118,47,"#436b39");
+        for(const [dx,dy,r,c] of [[0,-101,54,"#284c39"],[27,-112,38,"#376341"],[-27,-120,37,"#547b46"],[5,-139,27,"#719051"]])dot(dx,dy,r,c);
       }
-      if(i%4===0){
+      if(i%3===0){
+        for(let row=0;row<3;row++)for(let j=0;j<5;j++){
+          rect(-86+j*35-row%2*12,row*9-29,34,8,(row+j)%2?"#d7c3a1":"#c2ac8a");
+        }
+        for(let j=-3;j<=3;j++)line(30,2,30+j*7,-25+Math.abs(j)*5,4,"#476f49");
+      }
+      if(i%4===0&&!(side===1&&i%11>=3&&i%11<=5)){
         rect(-3,-196,6,196,"#52616a");line(0,-194,-side*62,-204,5,"#5c6871");
         rect(-side*62-14,-206,28,8,"#c3caca");
         if(dark>.2)dot(-side*62,-201,8,"#ffe198");
       }
       if(side===1&&i%11===5){
-        rect(-13,-103,6,103,"#6d7779");rect(-112,-130,215,53,"#f6f3df");rect(-109,-127,209,47,"#13694f");
-        label(p.toHome?"STONE OAK  ↑":"WAREHOUSE  ↑",-4,-102,24,"#ffffff");
+        rect(-13,-103,6,103,"#6d7779");rect(-114,-145,224,66,"#f6f3df");rect(-111,-142,218,60,"#13694f");
+        rect(-104,-136,54,48,"#faf6e9");label("LOOP",-77,-124,12,"#162d39");label("1604",-77,-103,20,"#162d39");
+        label(p.toHome?"Stone Oak":"San Antonio",29,-120,21,"#ffffff");
+        label(p.toHome?"Parkway ↑":"North Loop ↑",29,-97,15,"#f5f9e7");
       }
       g.restore();
     }
   }
+  City.roadside(g,p,pt,rect,poly,line,dot,label);
   // Oncoming traffic passes on the opposite side of the centerline.
   const carScale=100/(35+((760-(dist*1.7)%760)%760));
   const [carX,carY]=pt(carScale,-86);
@@ -86,6 +130,15 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky) => {
   poly("#374c5a",-34,-34,-24,-50,24,-50,34,-34);
   for(const x of [-37,22]){rect(x,-9,15,11,"#1a2024");rect(x,-27,15,9,"#fdefba");}
   rect(-20,-21,40,11,"#292e31");g.restore();
+  if(p.parking){
+    const center=mid-(p.y-268)*1.6,edge=horizon+12+(dist-3540)*.4;
+    rect(0,horizon,W,depth,"#606771");
+    rect(0,horizon,W,8,"#bbb6a7");
+    for(let j=-3;j<4;j++)line(center+35*(j+.5),edge,center+191*(j+.5),dash,3,"#f5edd7");
+    rect(center-27,edge,54,7,"#e5b443");
+    rect(center-53,horizon-34,106,27,"#214b5d");
+    label(City.stops[p.dest],center,horizon-20,12,"#fff");
+  }
   sky(g,W,dash,t,true);
   if(dark>.15||rain>1)poly("#fff0af30",mid-184,dash,mid-72,horizon+26,mid+75,horizon+26,mid+180,dash);
   // Hood, windshield seals and rain sweep.
@@ -111,10 +164,17 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky) => {
     const n=(dist/100+i/4)%1;
     rect(mid+125-35*n,23+11*n,5-3*n,18-12*n,"#254838");
   }
+  City.rearCar(g,p,mid+83,35,.21);
   rect(mid+17,21,126,30,"rgba(12,20,44,"+dark*.55+")");
   // Lower console and footwell are visible on portrait screens.
   rect(0,dash,W,H-dash,"#141b23");
+  City.mirrors(g,p,W,dash,rect,box,poly,line,label);
   // Dash and binnacle. The center stack stays visible on narrow screens.
+  if(p.parking){
+    rect(mid-76,dash-65,152,42,"#192932");
+    label("P   •   ALIGN & STOP",mid,dash-53,10,"#ffffff");
+    rect(mid-17,dash-44,34,15,"#438769");rect(mid+p.y-268-4,dash-44,8,15,"#ffda54");
+  }
   g.translate(mid-46,dash);
   rect(-W,0,W*2,H,"#12171e");
   rect(-W,0,W*2,36,grad(0,36,"#49505a","#1c232a"));
@@ -149,7 +209,9 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky) => {
   for(const x of [146,227])for(let i=0;i<4;i++)rect(x,22+5*i,48,2,"#535e69");
   poly("#df4c43",210,35,216,23,222,35);
   rect(143,48,139,78,"#0b3444");label(clock,164,59,10,"#f1eabf");
-  label(p.toHome?"STONE OAK":"WAREHOUSE",211,80,13,"#e9fafb");
+  label("SAN ANTONIO TX",246,59,7,"#b9d6dc");
+  label(City.stops[p.dest].toUpperCase(),211,76,12,"#e9fafb");
+  label(music,211,92,9,"#f4cd87");
   rect(154,103,114,4,"#375b68");rect(154,103,114*dist/3600,4,"#64e0d6");
   for(const x of [157,210,263]){
     dot(x,145,15,"#849295");dot(x,145,12,"#20262e");

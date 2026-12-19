@@ -1,5 +1,5 @@
 // Stone Oak uses a separate scene so a trip never moves the warehouse forklift.
-window.createStoneOak=(shift,story,look,save)=>{
+window.createStoneOak=(shift,story,look,save,radio)=>{
   const s=shift.s;
   const p=s.trip??={place:"store",x:300,y:260,dir:"down",distance:0,speed:0};
   s.minutes??=480+s.time;
@@ -17,16 +17,47 @@ window.createStoneOak=(shift,story,look,save)=>{
     Object.assign(p,{place,x,y,speed:0,dir:"down"});
     Input.reset();save();
   }
+  function navigate(dest){
+    s.destination=dest;
+    if(road()){p.dest=dest;p.toHome=dest===1;p.parking=false;}
+    save();
+  }
   function drive(toHome){
-    p.toHome=toHome;p.distance=0;p.turn=0;
+    p.origin=p.place==="store"?0:inside()||p.place==="yard"?1:p.dest;
+    p.dest=s.destination??(toHome?1:0);
+    Object.assign(p,{toHome:p.dest===1,distance:0,turn:0,reverse:false,signal:0,elapsed:0,follower:-250,cars:null,parking:false});
     enter("road",0,268);
+  }
+  p.dest??=p.toHome?1:0;
+  function arrive(){
+    delete s.destination;
+    p.parking=false;p.reverse=false;
+    if(p.dest===1)enter("yard",163,283);
+    else if(p.dest===0)enter("store",0,0);
+    else if(p.dest===6){p.bag=null;enter("window",116,267);}
+    else enter("district",290,262);
+  }
+  function gear(){
+    if(!road())return;
+    p.speed=0;p.reverse=!p.reverse;Input.reset();
   }
   const inside=()=>p.place==="inside";
   const furniture=[[41,80,127,69],[230,78,153,41],[457,75,112,46],[383,175,140,50],[104,228,109,54]];
   const yard=[[40,75,480,98],[65,207,186,60],[547,178,43,41]];
   function prompt(){
-    if(road())return (p.toHome?"Stone Oak":"Warehouse")+" • "+Math.round(p.distance/36)+"% • ↑ drive · ↓ brake · ← → steer";
+    if(road()){
+      const name=City.stops[p.dest];
+      if(p.signal&&p.cross-p.distance<390)return "Turn → "+City.stops[p.cross===850?(p.signal<0?2:3):(p.signal<0?4:5)];
+      if(p.reverse)return "Reverse • ↑ back up · V drive";
+      if(p.parking)return "Center in bay · brake · Space to park";
+      return name+" • "+Math.floor(p.distance/36)+"% • "+(p.waiting?"Traffic stop":p.works?"Road work":p.rush?"Rush hour":"↑ drive · ↓ brake");
+    }
+    if(p.place==="window")return p.bag?"Drive right to leave • "+p.bag:Math.abs(p.x-298)<38?"Space • Order at the window":"Hold → to pull up to the window";
+    if(p.place==="district"){
+      return City.stops[p.dest]+" • Space by "+(p.dest===5?"River Walk sign":"truck")+" to leave";
+    }
     if(inside()){
+      if(near(206,100))return "Space • Bathroom mirror";
       if(near(303,288))return "Space • Go outside";
       if(near(108,165,60))return "Space • Sleep until 7 AM";
       if(near(515,139,50))return "Space • Make breakfast";
@@ -37,8 +68,19 @@ window.createStoneOak=(shift,story,look,save)=>{
     return "← Tacoma   •   Front door ↑";
   }
   function use(){
+    if(p.place==="window"){
+      if(Math.abs(p.x-298)<38&&!p.bag)api.order();
+      else if(p.bag)drive(true);
+      return;
+    }
+    if(p.place==="district"){
+      if(p.dest===5?near(325,240,60):near(158,277,88))drive(true);
+      return;
+    }
+    if(road()&&p.parking&&p.speed<5&&Math.abs(p.y-268)<17&&p.distance>=3540){p.parking=false;p.distance=3600;p.confirmed=true;return;}
     if(road()){Sound.beep(330,.18,"triangle",.08);Sound.beep(409,.18,"triangle",.06);return;}
     if(inside()){
+      if(near(206,100)){api.mirror();return;}
       if(near(303,288))enter("yard",330,205);
       else if(near(108,165,60)){s.minutes=420;s.energy=100;Sound.beep(640,.15);}
       else if(near(515,139,50)){s.energy=100;Sound.beep(800,.1);}
@@ -55,20 +97,34 @@ window.createStoneOak=(shift,story,look,save)=>{
       p.turn=((p.turn||0)+(dx-(p.turn||0))*Math.min(1,dt*7));
       brake=throttle<-.1;
       p.speed=clamp(p.speed+dt*(brake?-360:throttle>.1?155*throttle:-78),0,260);
-      p.distance+=p.speed*dt;
-      p.y=clamp(p.y+p.turn*dt*p.speed*.45,218,315);
-      if(p.distance>=3600){
-        if(p.toHome)enter("yard",163,283);
-        else enter("store",0,0);
+      if(!p.reverse&&!p.parking){
+        City.traffic(p,s.minutes,dt);
+        s.destination=p.dest;
       }
+      if(p.reverse||p.parking)p.speed=Math.min(p.speed,65);
+      p.distance=Math.max(0,p.distance+(p.reverse?-1:1)*p.speed*dt);
+      if(p.distance<3500)p.parking=false;
+      p.y=clamp(p.y+p.turn*dt*p.speed*.45,218,315);
+      if(p.confirmed){p.confirmed=false;arrive();return;}
+      if(s.manualPark&&p.distance>=3540){
+        p.parking=true;
+        if(p.distance>=3600){p.distance=3600;p.speed=0;}
+        if(p.speed===0&&dx)p.y=clamp(p.y+dx*dt*35,218,315);
+      }else if(p.distance>=3600)arrive();
+      return;
+    }
+    if(p.place==="window"){
+      p.x=clamp(p.x+dx*dt*108,95,p.bag?540:314);
+      if(p.x>=530)drive(true);
       return;
     }
     const d=Math.max(1,Math.hypot(dx,dy));
     moving=Math.hypot(dx,dy)>.15;
     if(!moving)return;
     p.dir=Math.abs(dx)>Math.abs(dy)?dx>0?"right":"left":dy>0?"down":"up";
-    const clear=(x,y)=>!(inside()?furniture:yard).some(([a,b,w,h])=>x>a-6&&x<a+w+6&&y>b-3&&y<b+h+6);
-    const x=clamp(p.x+dx/d*dt*127,35,573),y=clamp(p.y+dy/d*dt*127,inside()?84:173,307);
+    const obstacles=p.place==="district"?(p.dest===5?[]:[[65,207,186,60]]):inside()?furniture:yard;
+    const clear=(x,y)=>!obstacles.some(([a,b,w,h])=>x>a-6&&x<a+w+6&&y>b-3&&y<b+h+6);
+    const x=clamp(p.x+dx/d*dt*127,35,573),y=clamp(p.y+dy/d*dt*127,inside()?84:p.place==="district"?(p.dest===5?225:187):173,307);
     if(clear(x,p.y))p.x=x;
     if(clear(p.x,y))p.y=y;
     gait+=dt*12;
@@ -87,7 +143,7 @@ window.createStoneOak=(shift,story,look,save)=>{
     }
   }
   function sky(g,w,h,t,outside){
-    const sunset=Math.max(0,1-Math.abs(hour()-18.5));
+    const sunset=Math.max(0,1-Math.abs(hour()-18.5)/1.8);
     g.fillStyle="rgba(255,126,55,"+sunset*.19+")";g.fillRect(0,0,w,h);
     g.fillStyle="rgba(9,20,61,"+dark()*(outside ? .54 : .16)+")";g.fillRect(0,0,w,h);
     if(!outside||rain()===1)return;
@@ -101,7 +157,11 @@ window.createStoneOak=(shift,story,look,save)=>{
     if(flash>0){g.fillStyle="#e8eefe44";g.fillRect(0,0,w,h);}
   }
   function render(g,w,h,t){
-    if(road())return drawTacomaCab(g,w,h,t,p,clock(),dark(),rain(),sky);
+    if(road()&&p.reverse)return City.reverse(g,w,h,p);
+    if(road()){
+      p.sunset=Math.max(0,1-Math.abs(hour()-18.5)/1.8);
+      return drawTacomaCab(g,w,h,t,p,clock(),dark(),rain(),sky,s.disconnected?"BT disconnected":s.paused?"Paused":radio.title());
+    }
     const scale=Math.max(h/340,w/610);
     const center=road()?305:clamp(p.x,w/scale/2,610-w/scale/2);
     g.save();g.translate(w/2-center*scale,(h-340*scale)/2);g.scale(scale,scale);
@@ -123,11 +183,16 @@ window.createStoneOak=(shift,story,look,save)=>{
       }
       story.truck(g,t,opts);
     };
-    if(inside()){
+    if(p.place==="district"||p.place==="window")drawDistrict(g,p,t,ride,text,r,tree);
+    else if(inside()){
       r(0,0,610,340,"#764e3b");
       for(let y=80;y<330;y+=13)for(let x=-(y%3)*31;x<610;x+=96)r(x,y,95,12,y%2?"#b77c51":"#c78e60");
       r(0,0,610,79,"#8da99b");r(0,71,610,8,"#f8deb4");
-      windowPane(187,18);windowPane(382,18);
+      r(168,0,76,104,"#bee1db");r(168,0,5,110,"#4a706b");r(240,0,5,110,"#4a706b");
+      r(175,9,64,59,"#ecf0e9");r(180,13,54,42,"#93b7c6");
+      if(near(206,100))Sprites.person(g,206,59,"down",0,look);
+      r(177,57,59,20,"#d7e0dc");r(187,61,38,10,"#879ca0");r(205,54,5,12,"#b1b4ba");
+      text("MIRROR",206,84,"#433c38");windowPane(382,18);
       // Wall clock, bedside light and handwoven rug trim.
       r(14,81,26,20,"#67412e");r(23,57,4,24,"#b59152");
       r(16,49,18,17,"#ffe7a3");r(13,64,24,4,"#faad51");
@@ -163,8 +228,9 @@ window.createStoneOak=(shift,story,look,save)=>{
       tree(574,212);r(401,193,119,26,"#3a514a");text("STONE OAK",460,210);
       ride(158,267,false,true);
     }
-    Sprites.person(g,p.x,p.y,p.dir,moving?Math.floor(gait)%4:0,look);
+    if(p.place!=="window")Sprites.person(g,p.x,p.y,p.dir,moving?Math.floor(gait)%4:0,look);
     g.restore();sky(g,w,h,t,!inside());
   }
-  return {p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather};
+  const api={gear,navigate,p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather};
+  return api;
 };

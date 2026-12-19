@@ -9,7 +9,9 @@ const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 const listeners = {}, elements = new Map(), saved = new Map();
 const context2d = new Proxy({}, { get: (o, k) => o[k] || (() => k === 'measureText' ? {width:20} : k.startsWith('create') ? {addColorStop(){}} : undefined), set: (o,k,v) => (o[k]=v,true) });
 function element(id){
-  if (!elements.has(id)) elements.set(id, {tagName:'DIV', style:{}, hidden:false, textContent:'', classList:{toggle(){}}, setAttribute(){}, setPointerCapture(){}, addEventListener(type, fn){ (listeners[id+':'+type] ||= []).push(fn); }, getContext:()=>context2d, getBoundingClientRect:()=>({width:1000,height:700,left:0,top:0})});
+  if (!elements.has(id)) elements.set(id, {tagName:'DIV', style:{}, hidden:false, children:[],
+    appendChild(child){this.children.push(child);},toDataURL(){return 'data:image/jpeg;base64,dGVzdA==';},
+    set textContent(v){this.content=v;this.children=[];},get textContent(){return this.content||'';}, classList:{toggle(){}}, setAttribute(){}, setPointerCapture(){}, addEventListener(type, fn){ (listeners[id+':'+type] ||= []).push(fn); }, getContext:()=>context2d, getBoundingClientRect:()=>({width:1000,height:700,left:0,top:0})});
   return elements.get(id);
 }
 const sandbox = {console, Math, Set, Map, performance:{now:()=>0}, navigator:{}, matchMedia:()=>({matches:true}), requestAnimationFrame(){}, setTimeout:()=>0, clearTimeout(){}, localStorage:{getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)}, document:{getElementById:element,createElement:()=>element('canvas'+elements.size),addEventListener(type,fn){(listeners['document:'+type] ||= []).push(fn);}}, addEventListener(type,fn){(listeners[type] ||= []).push(fn);}};
@@ -344,15 +346,21 @@ function travel(key,frames){
 }
 travel('down',36);travel('left',78);
 trip.talk();assert.equal(place(),'road');trip.render(.2);
+assert(element('station').textContent.includes('The Weeknd'));
+for(const name of ['Kendrick Lamar','Loud mix','Radio off','The Weeknd']){
+  element('radioBtn').onclick();
+  assert(element('station').textContent.includes(name));
+  trip.render(.3);
+}
 travel('up',50);
 const before=trip.home.p.speed;
 travel('down',8);assert(trip.home.p.speed<before);
 travel('right',10);assert(trip.home.p.y>268);
 trip.shift.s.weather=2;trip.render(2);
-travel('up',1000);assert.equal(place(),'store');
+for(let i=0;i<60&&place()==='road';i++)travel('up',60);assert.equal(place(),'store');
 assert.equal(trip.shift.s.job,0);
 trip.talk();assert.equal(place(),'road');
-travel('up',1000);assert.equal(place(),'yard');
+for(let i=0;i<60&&place()==='road';i++)travel('up',60);assert.equal(place(),'yard');
 assert(trip.shift.s.peachFuzz);
 // The far kiosk accepts an order. Only collection grants food and energy.
 trip.home.enter('store',0,0);trip.teleport(116,52);trip.shift.s.energy=52;
@@ -368,4 +376,52 @@ pickup.teleport(110,51);pickup.render(2);pickup.talk();
 for(let i=0;i<8&&!element('dialog').hidden;i++)pickup.talk();
 assert.equal(pickup.hotdogs,1);assert.equal(pickup.shift.s.energy,100);
 assert.equal(pickup.shift.s.ticket,undefined);
+// Optional jobs can be completed without changing the main shift checklist.
+const {jobs,phone,home,shift:career}=pickup;
+const apps=element('apps');
+const tap=text=>{
+  const button=apps.children.find(e=>e.textContent.includes(text)&&e.onclick);
+  assert(button,"Missing phone action "+text);button.onclick();
+};
+for(const page of ["Home","GPS","Bank","Schedule","Music","Messages"])phone.open(page);
+tap("Front end");tap("Who wants lunch");
+assert.equal(career.s.inbox["Front end • Group"].length,3);
+phone.open("Camera");tap("Save photo");assert.equal(phone.page,"Gallery");phone.close();
+pickup.teleport(110,24);assert(pickup.blocked(111.5*32,24.9*32,pickup.player));
+for(let i=0;i<jobs.list.length;i++){
+  const cash=career.s.cash;
+  jobs.choose(i);
+  for(let k=0;k<12&&career.s.assignment;k++){
+    const [,x,y]=jobs.target();
+    assert(reached.has(x+','+y),'Unreachable '+jobs.target());
+    pickup.teleport(x,y);
+    pickup.step(.02);pickup.render(.3);
+    if(!career.s.assignment)break;
+    element("work").onclick();
+    if(i<5){
+      assert.equal(phone.page,"Station");
+      const [,opts,correct]=jobs.question();
+      if(k===0)assert.equal(jobs.answer((correct+1)%opts.length),"Check again");
+      tap(opts[correct]);
+    }
+  }
+  assert(!career.s.assignment,"Incomplete "+jobs.list[i][0]);
+  assert.equal(career.s.cash,cash+8);
+}
+assert.equal(career.s.job,0);
+assert(!pickup.blocked(111.5*32,24.9*32,pickup.player));
+home.enter("inside",206,100);pickup.talk();assert.equal(phone.page,"Mirror");phone.close();
+for(let dest=2;dest<=6;dest++){
+  home.navigate(dest);home.drive(false);
+  home.gear();assert(home.p.reverse);pickup.render(1);home.gear();
+  sandbox.City.signal(home.p,-1);assert.equal(home.p.signal,-1);
+  home.p.distance=3599;home.p.speed=65;
+  pickup.step(.03);pickup.render(1);
+  assert.equal(home.p.place,dest===6?"window":"district");
+}
+home.p.x=295;pickup.talk();assert.equal(phone.page,"Drive-through");tap("Fries");
+assert.equal(home.p.bag,"Fries");
+career.s.manualPark=true;home.navigate(1);home.drive(true);
+home.p.distance=3599;home.p.speed=65;pickup.step(.03);
+assert(home.p.parking);pickup.talk();pickup.step(.02);assert.equal(home.p.place,"yard");
 console.log(`PASS: ${scripts.length} scripts; ${width}×${map.tiles.length} map; ${map.props.length} fixtures; assets, spawns, doors, reachability, dialogue, forklift exit, saving, input.`);
