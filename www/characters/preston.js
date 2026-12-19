@@ -21,6 +21,7 @@ Game.setPlayer({
     stripes: "#f4dcd4",     // white stripes on the shirt
     vest:    null,
     pants:   "#2d3447",
+    casio:   true, // Borhan’s gift
     curly:   true,
     glasses: true,
     badge:   true,

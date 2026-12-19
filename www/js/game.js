@@ -3,9 +3,10 @@
 // To change the store or the people, edit maps/ and characters/ instead.
 
 (() => {
-  const TS = Game.TS, VH = 360, SPEED = 200, TALK_RANGE = 56;
+  const TS = Game.TS, SPEED = 200, TALK_RANGE = 56;
   // Foreshorten floor depth for a shallower three-quarter presentation.
-  const DEPTH = .8, WORLD_VH = VH / DEPTH;
+  const DEPTH = .8;
+  let VH=360, WORLD_VH=VH/DEPTH;
   const $ = id => document.getElementById(id);
   const canvas = $("game"), ctx = canvas.getContext("2d");
   let VW = 600;
@@ -25,6 +26,8 @@
   });
   const propSolid = new Set();
   props.filter(p => p.solid !== false).forEach(p => { for (let y = 0; y < p.size.h; y++) for (let x = 0; x < p.size.w; x++) propSolid.add((p.x + x) + "," + (p.y + y)); });
+  // Preston parks across the middle of the south lot.
+  for(let y=95;y<=96;y++)for(let x=108;x<=113;x++)propSolid.add(x+","+y);
   const isSolid = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || Tiles.SOLID.has(grid[ty][tx]) || propSolid.has(tx + "," + ty);
   const isObject = c => Tiles.HEIGHT[c] > 0;
 
@@ -43,11 +46,11 @@
     }
   }
 
-  function saveProgress(){
-    if (!player || !npcs || state === "title") return;
+  function saveProgress(force=false){
+    if (!player || !npcs || (state === "title" && force!==true)) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        version: 1,
+        version: 1, shift: shift.s,
         player: { x: player.x, y: player.y, dir: player.dir },
         talked: npcs.filter(n => n.talked).map(n => n.name),
         driving: driving ? vehicles.indexOf(driving) : null,
@@ -197,7 +200,10 @@
     let best = null, bd = Infinity;
     if (driving) return null;
     for (const n of [...npcs, ...stations]){
-      const d = Math.hypot(n.px - player.x, n.py - player.y);
+      if(n.action==="hotdog"&&!shift.s.ticket)continue;
+      // Measure distance to the closest screen across the entire kiosk bank.
+      const x=n.action==="order"?Math.max(111.5*TS,Math.min(116.5*TS,player.x)):n.px;
+      const d = Math.hypot(x - player.x, n.py - player.y);
       if (d < (n.interactionRange || TALK_RANGE) && d < bd){ bd = d; best = n; }
     }
     return best;
@@ -224,8 +230,13 @@
     talk.fromFile = !!(line.sound && Sound.playFile(line.sound));
   }
 
+  function atTruck(){
+    return !driving&&Math.abs(player.x/32-111)<3.8&&Math.abs(player.y/32-96.5)<2.7;
+  }
   function action(){
     if (state !== "play") return;
+    if(home.active()){home.use();return;}
+    if(!talk.who&&atTruck()){home.drive(true);return;}
     if (talk.who){
       if (talk.typed < curLine().text.length){ talk.typed = curLine().text.length; return; }
       if (talk.idx < talk.who.lines.length - 1){ talk.idx++; showLine(); Sound.nextLine(); return; }
@@ -235,6 +246,10 @@
     const n = nearestNpc(), v = nearestVehicle();
     if (v && (!n || Math.hypot(v.px - player.x, v.py - player.y) < Math.hypot(n.px - player.x, n.py - player.y))){ hopOn(v); return; }
     if (!n) return;
+    if(n.action==="order"&&shift.s.ticket){
+      toast("Order "+shift.s.ticket+" • Collect at the left window");return;
+    }
+    if(n.action==="hotdog")n.lines=[{who:n.name,text:"Order "+shift.s.ticket+"! Here's your hot dog and soda."}];
     if(n.conversationVariants?.length){
       let index=Math.floor(Math.random()*n.conversationVariants.length);
       if(index===n.lastConversation && n.conversationVariants.length>1)index=(index+1)%n.conversationVariants.length;
@@ -245,6 +260,16 @@
       if(index===n.lastCallout && n.callouts.length>1)index=(index+1)%n.callouts.length;
       n.lastCallout=index;n.lines=[{who:n.name,text:n.callouts[index]}];
       n.bubble=null;n.calloutTime=0;n.calloutWait=8+Math.random()*8;
+    }
+    const script=story.lines(n);
+    if(script){
+      n.originalLines=n.lines;
+      n.lines=script.map((text,i)=>({who:i===1?P.name:n.name,text}));
+    }
+    const extra=script?null:shift.extra(n);
+    if(extra&&!n.randomCalloutConversation){
+      n.originalLines=n.lines;
+      n.lines=[...n.lines,{who:n.name,text:extra}];
     }
     queuedThoughts=[];
     talk.who = n; talk.idx = 0;
@@ -297,11 +322,17 @@
     $("dialog").hidden = true;
     const who = talk.who;
     talk.who = null;
+    if(who?.originalLines){who.lines=who.originalLines;delete who.originalLines;}
+    if(who?.action==="order"){
+      shift.s.ticket=101+hotdogs%899;
+      toast("Order "+shift.s.ticket+" • Pick up at the left window");
+    }else if(who)shift.greet(who);
     if(who?.afterConversationThought){
       queuedThoughts=Array.isArray(who.afterConversationThought)?[...who.afterConversationThought]:[who.afterConversationThought];
       thought=queuedThoughts.shift();thoughtT=THOUGHT_SHOW;
     }
     if (who && who.isStation && who.action === "hotdog"){
+      delete shift.s.ticket;
       hotdogs++;
       $("dogs").textContent = hotdogs; $("dogStat").hidden = false;
       boostT = who.boostSeconds || 15; boostKind = "hotdog";
@@ -320,6 +351,7 @@
       $("doneText").textContent = `All ${npcs.length} people on shift got a hello from ${P.name}. You can keep walking around.`;
       setState("done");
     }
+    if(who)story.finishTalk(who);
     saveProgress();
   }
 
@@ -409,7 +441,25 @@
   }
 
   // ---------------------------------------------------------------- update
+  function outside(){
+    return home.active()?home.p.place!=="inside":player.y>87*TS||player.x>130*TS||
+      (player.x>111*TS&&player.x+player.y>199*TS);
+  }
   function step(dt){
+    home.atmosphere(dt,outside());
+    if(home.active()){
+      home.step(dt);
+      if(!home.active()){
+        for(const [x,y] of [[111,98],[108,98],[114,98],[106,98],[116,86]]){
+          if(!blocked((x+.5)*TS,(y+1)*TS-2,player)){
+            player.x=(x+.5)*TS;player.y=(y+1)*TS-2;break;
+          }
+        }
+        cam.x=player.x-VW/2;cam.y=player.y-WORLD_VH/2;saveProgress();
+      }
+      return;
+    }
+    const startX=player.x,startY=player.y;
     const k = Input.keys, st = Input.stick;
     let mx = (k.right?1:0) - (k.left?1:0), my = (k.down?1:0) - (k.up?1:0);
     if (st.id !== null && Math.hypot(st.dx, st.dy) > 0.18){ mx = st.dx; my = st.dy; }
@@ -425,14 +475,26 @@
         const oldDir = player.dir;
         player.dir = dir;
         if (driving && blocked(player.x, player.y, player)) player.dir = oldDir;
+        if (driving && player.dir!==oldDir) throttle=Math.min(throttle,.35);
       }
       const bx = player.x, by = player.y;
       const boost = boostT > 0 ? (boostKind === "energy" ? 3 : 1.6) : 1;
-      const spd = SPEED * boost * (driving ? (driving.speed || 1.5) * (reversing ? .6 : 1) : 1);
+      // Limit directional changes and acceleration while the truck is loaded.
+      const power=driving?(shift.s.battery===0 ? .25 : shift.loaded() ? .7 : 1):shift.s.energy===0 ? .65 : 1;
+      if(driving){
+        const vertical=["up","down"].includes(player.dir);
+        if(vertical)mx=0;else my=0;
+        throttle=Math.min(1,throttle+dt*3);
+      }
+      const spd = SPEED * power * (driving?throttle:boost) * (driving ? (driving.speed || 1.5) * (reversing ? .6 : 1) : 1);
       moveEntity(player, mx*spd, my*spd, dt);
       player.anim += Math.hypot(player.x - bx, player.y - by);
     }
 
+    const traveled=Math.hypot(player.x-startX,player.y-startY);
+    if(!player.moving)throttle=0;
+    if(driving&&player.moving&&throttle>.7&&traveled===0){shift.crash();throttle=0;}
+    if(!talk.who){shift.tick(dt,traveled);floor.tick(dt);}
     const wasCold = cold;
     cold = (M.coldRooms || []).some(room =>
       player.x >= room.x*TS && player.x < (room.x+room.w)*TS &&
@@ -456,7 +518,7 @@
     }
     if (driving){
       driving.px = player.x; driving.py = player.y; driving.dir = player.dir;
-      if (player.moving){ if ((beepT -= dt) <= 0){ Sound.backupBeep(); beepT = .5; } }
+      if (player.moving && reversing){ if ((beepT -= dt) <= 0){ Sound.backupBeep(); beepT = .5; } }
       else beepT = 0;
     }
     if (boostT > 0){ boostT -= dt; if (boostT <= 0){ boostT = 0; boostKind = null; } }
@@ -549,8 +611,8 @@
 
     const nearbyNpc = nearestNpc(), nearbyVehicle = nearestVehicle();
     const enter = nearbyVehicle && (!nearbyNpc || Math.hypot(nearbyVehicle.px-player.x, nearbyVehicle.py-player.y) < Math.hypot(nearbyNpc.px-player.x, nearbyNpc.py-player.y));
-    const available = !!(talk.who || driving || nearbyNpc || nearbyVehicle);
-    const label = talk.who ? "NEXT" : driving ? "EXIT" : enter ? "ENTER" : "TALK";
+    const available = !!(atTruck() || talk.who || driving || nearbyNpc || nearbyVehicle);
+    const label = talk.who ? "NEXT" : driving ? "EXIT" : atTruck() ? "DRIVE" : enter ? "ENTER" : "TALK";
     $("talkBtn").textContent = label;
     $("talkBtn").setAttribute("aria-label", label);
     $("talkBtn").classList.toggle("ready", available);
@@ -561,13 +623,36 @@
   // sorted by how far down the screen their feet/base are. That's what lets
   // Preston walk behind a rack and be hidden by it.
   const MAX_H = 64;
-  function render(t){
-    const cx = Math.round(cam.x), cy = Math.round(cam.y);
-    ctx.fillStyle = "#0c0d11"; ctx.fillRect(0, 0, VW, VH);
-    ctx.save(); ctx.scale(1, DEPTH); ctx.translate(-cx, -cy);
+  // Draw sliding glass panels in the same local coordinates as the facade.
+  const doors=[0,0];
+  function glassDoors(){
+    ctx.save();ctx.translate(111*TS,88*TS);ctx.transform(1,-1,0,.4,0,0);
+    [35,153].forEach((x,i)=>{
+      const close=shift.near(111+x/TS,86-x/TS,3.2);
+      doors[i]+=((close?1:0)-doors[i])*.16;
+      for(const side of [-1,1]){
+        const edge=x+31+side*doors[i]*29;
+        ctx.fillStyle="#90d4ed66";ctx.fillRect(edge,-77,side*30*(1-doors[i]),76);
+        ctx.fillStyle="#d5e7ed";ctx.fillRect(edge,-77,side*2,77);
+        ctx.fillStyle="#bc3436";ctx.fillRect(edge,-37,side*30*(1-doors[i]),6);
+      }
+    });
+    ctx.restore();
+  }
 
-    const x0 = Math.max(0, Math.floor(cx / TS)), x1 = Math.min(MW - 1, Math.floor((cx + VW) / TS));
-    const y0 = Math.max(0, Math.floor(cy / TS)), y1 = Math.min(MH - 1, Math.floor((cy + WORLD_VH + MAX_H) / TS));
+  function render(t){
+    if(home.active()&&state!=="title"){
+      home.render(ctx,VW,VH,t);
+      return;
+    }
+    const wide=VW/zoom,high=WORLD_VH/zoom;
+    const cx=Math.max(0,Math.min(MW*TS-wide,(focus?.x??cam.x+VW/2)-wide/2));
+    const cy=Math.max(0,Math.min(MH*TS-high,(focus?.y??cam.y+WORLD_VH/2)-high/2));
+    ctx.fillStyle = "#0c0d11"; ctx.fillRect(0, 0, VW, VH);
+    ctx.save(); ctx.scale(zoom, DEPTH*zoom); ctx.translate(-cx, -cy);
+
+    const x0 = Math.max(0, Math.floor(cx / TS)), x1 = Math.min(MW - 1, Math.floor((cx + wide) / TS));
+    const y0 = Math.max(0, Math.floor(cy / TS)), y1 = Math.min(MH - 1, Math.floor((cy + high + MAX_H) / TS));
 
     // 1) floors (objects sit on concrete)
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++){
@@ -590,8 +675,15 @@
     ctx.fillStyle = "#e8c341";
     (M.floorLines || []).forEach(l => ctx.fillRect(Math.round(l.x*TS), Math.round(l.y*TS), Math.round(l.length*TS), 3));
 
+    // Tire marks, striped bays and a pedestrian crossing beside the return.
+    if(y1>=90){
+      ctx.fillStyle="#fff6c9aa";
+      for(let x=1;x<MW;x+=4)ctx.fillRect(x*TS,94*TS,3,4*TS);
+      for(let x=106;x<114;x++)ctx.fillRect(x*TS,91*TS,18,2*TS);
+    }
     // 2) collect everything that stands up, then draw in order
-    const list = [];
+    const list = floor.actors.map(actor=>({k:actor.y,actor}));
+    list.push({k:97*TS,truck:true});
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++){
       const c = grid[ty][tx];
       if (!isObject(c)) continue;
@@ -600,23 +692,40 @@
     for (const p of props){
       const bx = p.x*TS, by = (p.y + p.size.h)*TS;
       const propHeight = Tiles.propImage(p.type, p.rotation)?.height || 140;
-      if (bx > cx + VW || bx + p.size.w*TS < cx || by < cy || by - propHeight > cy + WORLD_VH) continue;
+      if (bx > cx + wide || bx + p.size.w*TS < cx || by < cy || by - propHeight > cy + high) continue;
       list.push({ k: by, prop: p });
     }
     for (const n of npcs) list.push({ k: n.py, npc: n });
     for (const v of vehicles) if (v !== driving) list.push({ k: v.py, veh: v });
-    list.push({ k: player.y, pl: true });
+    if(!story.arriving())list.push({ k: player.y, pl: true });
     list.sort((a, b) => a.k - b.k || (a.npc || a.pl ? 1 : 0) - (b.npc || b.pl ? 1 : 0));
 
     for (const it of list){
-      if (it.c){
+      if(it.truck)story.truck(ctx,t);
+      else if(it.actor)floor.drawActor(ctx,it.actor);
+      else if (it.c){
         const o = Tiles.object(it.c, it.tx, it.ty, grid);
         const x = it.tx*TS, y = it.ty*TS;
+        ctx.fillStyle="#1b29442b";ctx.fillRect(x+5,y+TS-6,TS,11);
         ctx.drawImage(o.top, x, y - o.H);
         if (o.front) ctx.drawImage(o.front, x, y + TS - o.H);
+        if(o.front&&it.c==="R"){
+          // Stagger demand by bay. Reveal stock from the left during replenishment.
+          const cycle=(stockTime+it.tx*7+it.ty*3)%42;
+          const missing=Math.min(1,Math.max(0,(cycle-9)/19),Math.max(0,(40-cycle)/7));
+          ctx.fillStyle="#242b34";
+          for(const [dy,h] of [[7,17],[29,21]]){
+            const count=Math.floor(missing*6);
+            ctx.fillRect(x+30-count*5,y+TS-o.H+dy,count*5,h);
+          }
+        }
       } else if (it.prop){
         const img = Tiles.propImage(it.prop.type, it.prop.rotation);
         if (img) ctx.drawImage(img, it.prop.x*TS, (it.prop.y + it.prop.size.h)*TS - img.height);
+        if(["foodCourtWest","foodCourtTable"].includes(it.prop.type))
+          floor.foodService(ctx,it.prop,t,shift.s.ticket);
+        if(it.prop.type==="checkoutLane")floor.register(ctx,it.prop,stockTime);
+        if(it.prop.type==="cornerVestibule")glassDoors();
         // A staffed service window reveals the employee behind an opaque facade.
         // Clip to its glass opening so the counter still hides the lower body.
         if (img && it.prop.staff && it.prop.staffWindow){
@@ -638,33 +747,39 @@
           const pose=speaking && e.look.theatricalBoss?Math.floor(t*2)%3:0;
           const look=speaking?{...e.look,gesturing:true,bossPose:pose}:e.look;
           const bob=speaking && e.look.theatricalBoss?(pose===2?-1:0):0;
-          Sprites.person(ctx,e.px+sway,e.py+bob,e.dir,f,look);
+          const speakingNow=talk.who&&curLine().who===e.name;
+          Sprites.person(ctx,e.px+sway,e.py+bob,e.dir,f,{...look,
+            blink:(t+e.id*.83)%3.8<.13,speaking:speakingNow&&Math.sin(t*24)>0,
+            friendlySmile:(shift.s.friends[e.name]||0)>=3||look.friendlySmile,
+            floorLight:Math.round(Math.sin(t*.42+e.px/160)*4)/4});
         }
       } else if (it.veh){
         Sprites.forklift(ctx, it.veh.px, it.veh.py, it.veh.dir, "back");
         Sprites.forklift(ctx, it.veh.px, it.veh.py, it.veh.dir, "front");
+        floor.forks(ctx,it.veh);
       } else drawPlayer(t);
     }
 
     // 3) Preston shows through anything in front of him (faint outline)
     ctx.globalAlpha = .35;
-    drawPlayer(t);
+    if(!story.arriving())drawPlayer(t);
     ctx.globalAlpha = 1;
 
     // 4) hanging signs, talk markers and name tags on top
     (M.signs || []).forEach(sg => {
       const sx = sg.x*TS, sy = sg.y*TS;
-      if (sx > cx - 200 && sx < cx + VW + 200 && sy > cy - 40 && sy < cy + WORLD_VH + 40) Sprites.sign(ctx, sg.text, sg.x, sg.y, sg.kind);
+      if (sx > cx - 200 && sx < cx + wide + 200 && sy > cy - 40 && sy < cy + high + 40) Sprites.sign(ctx, sg.text, sg.x, sg.y, sg.kind);
     });
     const near = state === "play" && !talk.who ? nearestNpc() : null;
     for (const st of stations){
-      const x = Math.round(st.px), y = Math.round(st.py) - 92 + Math.round(Math.sin(t*3) * 3);
-      if (st.marker === "hotdog"){
+      if(st.marker==="hotdog"&&!shift.s.ticket)continue;
+      const x = Math.round(st.px), y = Math.round(st.py) - (st.marker==="kiosk"?22:st.marker==="hotdog"?14:92) + Math.round(Math.sin(t*3) * 3);
+      if (st.marker === "hotdog"&&st!==near){
         ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(x - 15, y + 16, 30, 3);
         Sprites.hotdog(ctx, x - 14, y - 6, 2);
       }
       if (st.marker === "whiteMonster") Sprites.energyDrink(ctx, x - 8, y - 13, 2);
-      if (st === near){
+      if (st === near&&st.marker!=="hotdog"){
         ctx.fillStyle = "#16171c"; ctx.fillRect(x - 14, y - 30, 28, 18);
         ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 12, y - 28, 24, 14);
         ctx.fillStyle = "#16171c"; ctx.fillRect(x - 8, y - 22, 4, 4); ctx.fillRect(x - 2, y - 22, 4, 4); ctx.fillRect(x + 4, y - 22, 4, 4);
@@ -684,17 +799,25 @@
       if (n.nameTag) Sprites.nameTag(ctx, n.name.toUpperCase(), x, y - 26*(n.look.heightScale || 1));
       if(n.bubble)Sprites.thought(ctx,n.bubble,x,y-38);
     }
+    story.draw(ctx,t);
+    if(!focus)floor.draw(ctx,t);
     const nearV = state === "play" && !talk.who ? nearestVehicle() : null;
     if (nearV && !nearestNpc()) Sprites.nameTag(ctx, "HOP ON", Math.round(nearV.px), Math.round(nearV.py) - 86, "#c68a1f");
     if (thought) Sprites.thought(ctx, thought, Math.round(player.x), Math.round(player.y) - (driving ? 72 : 54));
     ctx.restore();
+    const light=ctx.createRadialGradient(VW/2,VH/2,65,VW/2,VH/2,Math.max(VW,VH)*.68);
+    light.addColorStop(0,"#ffefb508");light.addColorStop(1,"#08152945");
+    ctx.fillStyle=light;ctx.fillRect(0,0,VW,VH);
+    if(!focus)home.sky(ctx,VW,VH,t,outside());
   }
 
   function drawPlayer(t){
-    const look = boostKind === "energy" && boostT > 0 ? { ...playerLook, bulky: true } : playerLook;
+    const look={...playerLook,bulky:boostKind==="energy"&&boostT>0,
+      blink:t%4<.14,speaking:!!talk.who&&curLine().who===P.name&&Math.sin(t*24)>0,
+      floorLight:Math.round(Math.sin(t*.42+player.x/160)*4)/4};
     if (!driving){
       const shiver = cold ? Math.sin(coldTime*35)*.9 : 0;
-      Sprites.person(ctx, player.x+shiver, player.y, player.dir, player.moving ? Math.floor(player.anim/10) % 4 : 0, look);
+      Sprites.person(ctx, player.x+shiver, player.y-(player.moving?Math.sin(player.anim*Math.PI/20)**2*1.8:0), player.dir, player.moving ? Math.floor(player.anim/10) % 4 : 0, look);
       if(cold){
         // A little puff of breath fades as it drifts away from his face.
         const phase = (coldTime % 2.4)/2.4;
@@ -710,11 +833,12 @@
     Sprites.forklift(ctx, x, y, player.dir, "back");
     Sprites.person(ctx, x + side, y - 8, player.dir, 0, look);
     Sprites.forklift(ctx, x, y, player.dir, "front", Math.floor(t * 4) % 2 === 0);
+    floor.forks(ctx,driving);
   }
 
   // ---------------------------------------------------------------- full map screen
   const MINI = 4;   // pixels per square on the overview map
-  const miniBase = document.createElement("canvas");
+  const miniBase = $("baseMap");
   function buildMini(){
     miniBase.width = MW*MINI; miniBase.height = MH*MINI;
     const g = miniBase.getContext("2d");
@@ -738,6 +862,8 @@
     npcs.forEach(n => dot(n.px, n.py - 16, n.talked ? "#7d8494" : "#f2b33d", Math.max(4, 4*u)));
     stations.forEach(st => dot(st.px, st.py - 16, "#c0392b", Math.max(4, 4*u)));
     dot(player.x, player.y - 16, "#ff4b3a", Math.max(5, 6*u));
+    const [,tx,ty]=shift.target();
+    if(shift.s.job>=0||story.active())dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
     // Show the actual parked / driven location, including restored saves.
     vehicles.forEach(v => {
       dot(v.px, v.py, "#55d5ed", Math.max(5, 6*u));
@@ -750,6 +876,7 @@
     });
   }
   function toggleMap(){
+    if(home.active())return;
     if (state === "play" && !talk.who){ drawMini(); setState("map"); }
     else if (state === "map") setState("play");
   }
@@ -759,9 +886,20 @@
   function setState(s){
     state = s;
     $("titleScreen").hidden = s !== "title";
+    $("record").hidden=s!=="record";
     $("mapScreen").hidden = s !== "map";
     $("doneScreen").hidden = s !== "done";
-    $("hud").hidden = s === "title";
+    $("hud").hidden = s !== "play";
+    $("creator").hidden=s!=="creator";
+    $("restoreHud").hidden=s!=="play"||!cinematic;
+    $("cinema").hidden=s!=="cinema";
+    if(s==="record"){
+      $("toggleStory").hidden=home.active();
+      $("weather").textContent="Weather · "+home.weather();
+      $("toggleStory").textContent=story.active()?"Pause July story":"July story";
+      $("checklist").textContent=(story.active()?"JULY • "+story.target()[0]+"\nRegular shift paused\n\n":"")+shift.card();
+    }
+    if(s==="cinema")$("toast").hidden=true;
     const touch = matchMedia("(pointer: coarse)").matches;
     $("talkBtn").hidden = !(touch && s === "play" && (npcs.length || stations.length || vehicles.length));
     $("keyhint").hidden = !(!touch && s === "play" && !talk.who);
@@ -773,7 +911,7 @@
   $("mapBtn").onclick = toggleMap;
   $("closeMap").onclick = () => setState("play");
   $("keepBtn").onclick = () => setState("play");
-  Input.onAction = () => { if (state === "title") start(); else action(); };
+  Input.onAction = () => { if (state === "title") start(); else if(state==="cinema")story.next();else action(); };
   Input.onMap = toggleMap;
   Input.isPlaying = () => state === "play" || state === "title";
   Input.isTalking = () => !!talk.who;
@@ -784,6 +922,8 @@
   // ---------------------------------------------------------------- sizing
   function resize(){
     const r = $("stage").getBoundingClientRect();
+    VH=Math.max(360,Math.min(720,Math.round(280*r.height/Math.max(1,r.width))));
+    WORLD_VH=VH/DEPTH;
     VW = Math.max(280, Math.min(640, Math.round(VH * r.width / Math.max(1, r.height))));
     const resolution = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
     canvas.width = Math.round(VW * resolution); canvas.height = Math.round(VH * resolution);
@@ -811,6 +951,10 @@
       acc += frame; while (acc >= DT){ step(DT); acc -= DT; }
       if (now - lastSave >= 1000){ saveProgress(); lastSave = now; }
     } else acc = 0;
+    if(state==="play")stockTime+=frame;
+    focus=story.camera(frame);
+    zoom+=((focus?.zoom||shift.s.zoom||1)-zoom)*(1-Math.exp(-6*frame));
+    if(state==="play")displayTrip();
     render(now / 1000);
     requestAnimationFrame(loop);
   }
@@ -819,7 +963,94 @@
   resize();
   const savedProgress = loadProgress();
   resetGame(savedProgress);
-  if (savedProgress) $("startBtn").textContent = "Continue shift";
+  let throttle=0;
+  const shift=createShift({saved:savedProgress?.shift,player,people:npcs,lift:vehicles[0],driving:()=>driving,toast,save:saveProgress});
+  const floor=createFloor(shift,player,isSolid);
+  const story=shift.story=createStory({shift,people:npcs,playerLook,save:saveProgress,setState,toast});
+  // Older saves may contain an entire edited outfit. Keep only the joke.
+  delete shift.s.look;
+  playerLook.peachFuzz=!!shift.s.peachFuzz;
+  const home=createStoneOak(shift,story,playerLook,saveProgress);
+
+  let stockTime=shift.s.time,zoom=1,focus=null,returnScreen="title",draft;
+  const adjustZoom=delta=>{
+    shift.s.zoom=Math.max(.7,Math.min(1.8,(shift.s.zoom||1)+delta));
+    saveProgress();
+  };
+  $("in").onclick=()=>adjustZoom(.15);
+  $("out").onclick=()=>adjustZoom(-.15);
+  addEventListener("wheel",e=>{if(state==="play")adjustZoom(-Math.sign(e.deltaY)*.1);});
+  $("nextScene").onclick=story.next;
+  $("july").onclick=()=>{home.enter("store",0,0);start();if(!story.active())story.begin();};
+  $("toggleStory").onclick=story.begin;
+  let cinematic=false;
+  function displayTrip(){
+    $("stage").classList.toggle("cinematic",cinematic);
+    $("restoreHud").hidden=!cinematic;
+    for(const id of ["mapBtn","radar","work"])$(id).hidden=home.active();
+    if(home.active()){
+      $("count").textContent=home.clock()+"  $"+shift.s.cash;
+      $("energy").value=shift.s.energy;
+      $("task").textContent=home.prompt().replace("Space",matchMedia("(pointer: coarse)").matches?"USE":"Space");
+      $("talkBtn").textContent=home.road()?"HORN":"USE";
+      $("talkBtn").setAttribute("aria-label",$("talkBtn").textContent);
+    }
+    $("keyhint").style.display=home.road()?"none":"";
+    $("keyhint").textContent=home.active()?(home.road()?"W accelerate · S brake · A/D steer · Space horn":"WASD to walk · Space to use"):
+      atTruck()?"Space to drive home · F for work":"WASD to walk · Space to talk · M map · H hide HUD";
+  }
+  $("stone-oak").onclick=()=>{
+    if(driving)return;
+    home.enter("inside",303,257);start();
+  };
+  $("stone-oak").hidden=!!driving;
+  $("weather").onclick=()=>{
+    shift.s.weather=((shift.s.weather||0)+1)%4;
+    $("weather").textContent="Weather · "+home.weather();saveProgress();
+  };
+  $("hideHud").onclick=()=>{cinematic=true;setState("play");};
+  $("restoreHud").onclick=()=>{cinematic=false;};
+  function preview(){
+    const g=$("preview").getContext("2d");
+    g.clearRect(0,0,160,86);g.save();g.imageSmoothingEnabled=false;
+    g.scale(3,3);Sprites.person(g,13,47,"down",0,draft);g.restore();
+    const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+    for(let y=0;y<86;y+=5){
+      rect(103,y,31,4,"#8998ab");rect(106,y,24,1,"#eef3f6");
+    }
+    rect(90,19,57,46,"#788493");rect(92,20,53,42,"#d8dee1");
+    rect(95,23,47,36,"#172634");rect(98,34,41,17,"#b2c3b1");
+    g.textAlign="center";g.fillStyle="#fff";g.font="bold 7px monospace";g.fillText("CASIO",118,31);
+    g.fillStyle="#142a27";g.font="bold 12px monospace";g.fillText(home.clock(),118,47);
+    $("fuzz").textContent=draft.peachFuzz?"Mustache • three hairs":"Mustache • clean shaven";
+  }
+  $("create").onclick=$("edit").onclick=()=>{
+    returnScreen=state;draft={...playerLook};setState("creator");preview();
+  };
+  $("fuzz").onclick=()=>{draft.peachFuzz=!draft.peachFuzz;preview();};
+  $("cancelLook").onclick=()=>setState(returnScreen);
+  $("applyLook").onclick=()=>{
+    shift.s.peachFuzz=playerLook.peachFuzz=draft.peachFuzz;
+    setState(returnScreen);saveProgress(true);
+  };
+  function work(){
+    if(state!=="play"||talk.who||home.active())return;
+    if(story.active()){if(driving)toast("Hop off to help Lou");else story.work();return;}
+    shift.work();
+  }
+  function badge(){
+    if(state==="record")setState("play");
+    else if(state==="play"&&!talk.who)setState("record");
+  }
+  $("work").onclick=work;
+  $("badge").onclick=$("resume").onclick=badge;
+  addEventListener("keydown",e=>{
+    if(state==="play"&&["Equal","Minus"].includes(e.code))adjustZoom(e.code==="Equal" ? .1 : -.1);
+    if(state==="play"&&!e.repeat&&e.code==="KeyH")cinematic=!cinematic;
+    if(!e.repeat&&e.code==="KeyF")work();
+    if(!e.repeat&&e.code==="KeyI")badge();
+  });
+  if (savedProgress) $("startBtn").textContent = home.active()?"Continue":"Continue shift";
   buildMini();
   setState("title");
   requestAnimationFrame(loop);
@@ -828,7 +1059,7 @@
   Game.debug = {
     teleport(x, y){ player.x = (x + .5) * TS; player.y = (y + 1) * TS - 2; cam.x = player.x - VW/2; cam.y = player.y - WORLD_VH/2; },
     where(){ return { x: Math.floor(player.x / TS), y: Math.floor((player.y - 2) / TS) }; },
-    step, get cold(){ return cold; }, get thought(){ return thought; },
+    home, story, shift, floor, render, step, get cold(){ return cold; }, get thought(){ return thought; },
     blocked, footprint, move: moveEntity, get vehicles(){ return vehicles; }, get driving(){ return driving; },
     get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, talk: () => action(),
   };

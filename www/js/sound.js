@@ -62,5 +62,17 @@ window.Sound = (() => {
   const talkStart = () => { beep(660, 0.06); setTimeout(() => beep(880, 0.06), 60); };
   const nextLine  = () => beep(780, 0.05);
 
-  return { unlock, beep, voice, playFile, stopFile, talkStart, nextLine, backupBeep, migMig };
+  function noise(seconds,hz,level){
+    if(!actx||actx.state!=="running")return;
+    const samples=actx.createBuffer(1,Math.floor(actx.sampleRate*seconds),actx.sampleRate);
+    const data=samples.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    const source=actx.createBufferSource(),filter=actx.createBiquadFilter(),gain=actx.createGain();
+    source.buffer=samples;filter.type="lowpass";filter.frequency.value=hz;
+    const t=actx.currentTime;
+    gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+.2);
+    gain.gain.linearRampToValueAtTime(0,t+seconds);
+    source.connect(filter).connect(gain).connect(actx.destination);source.start();
+  }
+  return { noise, unlock, beep, voice, playFile, stopFile, talkStart, nextLine, backupBeep, migMig };
 })();

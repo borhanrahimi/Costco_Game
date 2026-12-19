@@ -19,7 +19,13 @@
     <div class="hud" id="hud" hidden>
       <div class="stat"><span class="bubble"></span><span id="count">0/0</span></div>
       <div class="stat" id="dogStat" hidden><span class="hotdog-icon"></span><span id="dogs">0</span></div>
+      <progress id="energy" max="100" value="100" aria-label="Energy"></progress>
       <div class="spacer"></div>
+      <button class="hudbtn" id="badge">ID</button>
+      <button class="hudbtn" id="work">WORK</button>
+      <div id="task"></div>
+      <canvas id="radar" width="136" height="102"></canvas>
+      <canvas id="baseMap" hidden></canvas>
       <button class="hudbtn" id="mapBtn">MAP</button>
     </div>
 
@@ -36,23 +42,40 @@
       <div class="next">TAP ▸</div>
     </div>
 
+    <button class="hudbtn" id="restoreHud" aria-label="Show HUD" hidden>◉</button>
     <div class="overlay" id="titleScreen">
       <div class="card">
         <img class="title-portrait" id="titlePortrait" alt="Preston" hidden>
         <div class="eyebrow">Open to close</div>
         <h1>Preston's<br>Shift</h1>
-        <p>Explore the entrance, exit, Membership desk, and food court. Walk up to the pickup counter to order.</p>
+        <p>Follow the gold marker. Use F or WORK for tasks and forks, Space or TALK for people and vehicles. Check ID for your shift list.</p>
         <button class="btn" id="startBtn">Clock in</button>
-        <div class="tiny">Drag anywhere or use arrow keys to walk.</div>
+        <button class="btn secondary" id="stone-oak">Stone Oak • Home</button>
+        <button class="btn secondary" id="july">Christmas in July</button>
+        <button class="hudbtn" id="create">Preston’s watch & mustache</button>
       </div>
     </div>
 
+    <div class="overlay" id="record" hidden>
+      <div class="card"><pre id="checklist"></pre><div class="row"><button id="toggleStory" class="hudbtn">July story</button><button id="edit" class="hudbtn">Preston</button></div>
+        <div class="row"><button id="out" class="hudbtn">− Zoom</button><button id="in" class="hudbtn">+ Zoom</button></div>
+        <div class="row"><button id="weather" class="hudbtn">Weather</button><button id="hideHud" class="hudbtn">Hide HUD</button></div>
+        <button id="resume" class="btn">Back to work</button></div>
+    </div>
+    <div id="cinema" hidden><div class="sceneText"><strong id="sceneName"></strong><p id="caption"></p><button id="nextScene" class="hudbtn">Continue ▸</button></div></div>
+    <div class="overlay" id="creator" hidden><div class="card">
+      <div class="eyebrow">Preston • Casio A68</div>
+      <canvas id="preview" width="160" height="86"></canvas>
+      <p>A gift from Borhan. The mustache took longer.</p>
+      <button id="fuzz" class="hudbtn"></button>
+      <div class="row"><button id="cancelLook" class="hudbtn">Cancel</button><button id="applyLook" class="btn">Save</button></div>
+    </div></div>
     <div class="overlay" id="mapScreen" hidden>
       <div class="mapwrap">
         <div class="eyebrow">Warehouse map</div>
         <canvas id="mini"></canvas>
         <div class="legend">
-          <span><i style="background:#ff4b3a"></i>Preston</span>
+          <span><i style="background:#ff4b3a"></i>Preston</span><span><i style="background:#ffd131"></i>Task</span>
         </div>
         <button class="btn" id="closeMap">Back to work</button>
       </div>
@@ -99,6 +122,11 @@
   <script src="vehicles/forklift.js"></script>
 
   <!-- ===== START THE GAME (keep this last) ===== -->
+  <script src="js/shift.js"></script>
+  <script src="js/floor.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/cockpit.js"></script>
+  <script src="js/stone-oak.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Step 2: entrance, exit and food court. Previous full layout: warehouse.previous.js.
+// Build the east service wing first, then lay out the north-up sales floor.
 (() => {
   const width = 90, height = 30;
   const tiles = Array.from({ length: height }, (_, y) =>
@@ -233,7 +233,7 @@
   layout.props.push(
     {type:"cornerVestibule",x:111,y:80,solid:false},
     // Carts sit outside the diagonal doors, leaving the approach open.
-    {type:"cartCorral",x:113,y:88},
+    {type:"cartCorral",x:115,y:88},
     {type:"cartCorral",x:122,y:79,rotation:-90},
     {type:"merchandiseRun",x:99,y:59,solid:false},
     ...lanes.map(y => ({type:"checkoutLane",x:100,y})),
@@ -277,8 +277,8 @@
     {text:"PHARMACY",x:82,y:76.4,kind:"dept"},
     {text:"CONTACT LENSES   OPTICAL",x:71.5,y:84.2,kind:"optical"},
     // Centered immediately above the two self-checkout banks.
-    {text:"SELF CHECKOUT",x:102.5,y:50.5,kind:"selfCheckout"},
-    ...lanes.map((y,i) => ({text:String(i+1),x:100.5,y:y-.2,kind:"lane"})),
+    {text:"SELF CHECKOUT",x:102.5,y:50.42,kind:"selfCheckout"},
+    // Lane numbers are mounted on the individual conveyor lights.
     {text:"TIRE SHOP",x:124,y:33.6,kind:"tire"},
   );
   layout.floorLines = [
@@ -596,8 +596,51 @@
   // Shared stock cooler west of Deli and directly north of Meat.
   for(let y=45;y<=58;y++)for(let x=4;x<=16;x++)
     if(back[y][x]===".")back[y][x]="S";
+  backFill(107,62,2,2,"P"); // Stock bay by the tire shop.
   layout.frontSoundArea={x:94,y:30,w:18,h:32};
   layout.coldRooms=[{x:4,y:45,w:13,h:14}];
+  // Receiving and charging share an open dock. Keep the central drive clear.
+  backFill(2,34,1,9,"W");
+  for(const y of [6,12,18,24,30]) backFill(2,y,1,2,"D");
+  for(const y of [6,11,18,23]) for(const x of [4,8]) backFill(x,y,2,2,"P");
+  for(const x of [12,15]) backFill(x,16,1,10,"R");
+  backFill(4,32,9,1,"K");
+  for(const x of [5,10]) layout.props.push({type:"forklift",x,y:28});
+  for(const x of [19,23]) backFill(x,7,2,24,"R");
+
+  // Fresh displays run alongside the production windows.
+  for(const y of [51,55,59]) backFill(33,y,5,2,"f");
+  for(const y of [64,68]) for(const x of [32,36]) backFill(x,y,2,2,"G");
+  for(const y of [73,77]) for(const x of [32,36,41,45]) backFill(x,y,2,2,"B");
+
+  // Leave row 60 open through Mama King's spot and a wide main aisle at 70.
+  for(const x of [42,46,50]) backFill(x,53,2,15,"F");
+  for(const x of [55,59,64,68]) for(const y of [52,56,63,67])
+    backFill(x,y,2,2,y<60?"P":"U");
+  for(const x of [74,78,82,86,90]) backFill(x,54,2,14,"R");
+  for(const x of [51,55,59,63,67,71,75]) backFill(x,73,2,11,"R");
+  for(const x of [43,62,83]) backFill(x,50,2,1,"T");
+
+  // Low jewelry counters and electronics leave the diagonal entry unobstructed.
+  backFill(80,74,6,1,"K");
+  backFill(80,75,1,3,"K");
+  backFill(80,80,6,1,"K");
+  backFill(89,77,10,1,"V");
+  for(const y of [80,83]){
+    for(const x of [89,94]) backFill(x,y,3,2,"E");
+    for(const x of [100,104]){
+      backFill(x,y,2,2,"e");
+      layout.props.push({type:"majorAppliance",x,y,solid:false});
+    }
+  }
+  layout.signs.push(...[
+    ["RECEIVING",9,5],["BATTERY CHARGING",9,27],["PAPER + CLEANING",22,6],
+    ["GROCERY",65,6],["DAIRY",10,34],["CLOTHING",63,34],["CANDY",84,34],
+    ["SEAFOOD",35,50],["BAKERY",35,63],["PRODUCE",39,72],
+    ["FREEZERS",47,52],["HOLIDAY",62,61],["WATER + DRINKS",62,51.5],
+    ["HOUSEWARES",83,53],["GROCERY",64,72],["JEWELRY",83,73],
+    ["ELECTRONICS",94,76],["MAJOR APPLIANCES",103,79],
+  ].map(([text,x,y])=>({text,x,y,kind:"dept"})));
   layout.tiles=back.map(row=>row.join(""));
   layout.props.push(
     ...[46,50,54].flatMap(y=>[5,10,14].map((x,i)=>({type:i===1?"coolerProduceBoxes":"coolerMeatBoxes",x,y}))),
@@ -647,5 +690,13 @@
 
   );
   layout.floorLines=layout.floorLines.filter(line=>line.x>=120);
+  // South lot with a clear pedestrian lane along the cart return.
+  for(let i=0;i<12;i++)layout.tiles.push("X".repeat(oriented[0].length));
+  for(let i=0;i<33;i++){
+    const x=2+4*i;
+    if(i%5!==0 && (x<102||x>117))layout.props.push({type:i%2?"blueCar":"redCar",x,y:94});
+    layout.floorLines.push({x:x-1,y:94,length:3.8});
+  }
+  layout.signs.push({text:"CART RETURN",x:119,y:88,kind:"room"});
   Game.setMap(layout);
 })();

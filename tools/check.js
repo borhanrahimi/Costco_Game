@@ -27,7 +27,7 @@ assert(map.tiles.every(row=>row.length===width), 'Map rows differ');
 for (const row of map.tiles) for (const tile of row) assert(tile in Tiles.LEGEND, `Unknown tile ${tile}`);
 const occupied=new Map();
 // Preserve the approved exterior placement, but fail on new fixture overlaps.
-const knownOverlaps = new Set(['114,88:bollard:cartCorral']);
+
 for (const prop of map.props){
   assert(prop.type in Tiles.PROPS, `Unknown fixture ${prop.type}`);
   assert(Tiles.propImage(prop.type, prop.rotation), `Missing fixture artwork ${prop.type}`);
@@ -36,10 +36,7 @@ for (const prop of map.props){
   if(prop.solid===false) continue;
   for(let y=prop.y;y<prop.y+h;y++) for(let x=prop.x;x<prop.x+w;x++){
     const key=x+','+y;
-    if(occupied.has(key)){
-      assert(knownOverlaps.has(`${key}:${occupied.get(key)}:${prop.type}`), `New fixture overlap at ${key}`);
-      console.warn(`REVIEW: solid fixtures overlap at ${key}: ${occupied.get(key)} / ${prop.type}`);
-    }
+    assert(!occupied.has(key), `Fixture overlap at ${key}: ${occupied.get(key)} / ${prop.type}`);
     assert(!Tiles.SOLID.has(map.tiles[y][x]), `Fixture overlaps solid tile: ${prop.type} ${key}`);
     occupied.set(key,prop.type);
   }
@@ -57,6 +54,11 @@ for(let i=0;i<queue.length;i++) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]
   if(x<0||y<0||x>=width||y>=map.tiles.length||reached.has(key)||Tiles.SOLID.has(map.tiles[y][x])||occupied.has(key)) continue;
   reached.add(key);queue.push([x,y]);
 }
+for(const [name,x,y] of [
+  ['Receiving',11,12],['Charging',8,29],['Paper',22,17],['Seafood',32,55],
+  ['Freezers',45,60],['Holiday',62,64],['Housewares',81,60],['Grocery',58,78],
+  ['Jewelry',83,76],['Electronics',93,81],['Appliances',103,82]
+]) assert(reached.has(x+','+y), `Unreachable department: ${name}`);
 // Pharmacy is intentionally closed; Hearing's west entrance stays usable.
 assert(!reached.has('95,5'), 'Closed pharmacy interior is reachable');
 assert(reached.has('98,14'), 'Pharmacy wall blocks Hearing entrance');
@@ -263,4 +265,107 @@ assert.equal(Game.debug.thought,null,'Cold complaint must clear after leaving');
 let actions=0;Input.onAction=()=>actions++;
 listeners.keydown.forEach(fn=>fn({code:'Space',repeat:true,target:{tagName:'DIV'},preventDefault(){}}));
 assert.equal(actions,0,'Held action repeats');
+// Exercise a fresh shift independently of the restored driving test.
+saved.clear();
+new vm.Script(fs.readFileSync(path.join(www,'js/game.js'),'utf8')).runInContext(sandbox);
+element('startBtn').onclick();
+const sim=Game.debug, shift=sim.shift;
+const jobAt=(x,y,expected)=>{
+  assert(reached.has(x+','+y),'Blocked shift stop '+x+','+y);
+  sim.teleport(x,y);element('work').onclick();assert.equal(shift.s.job,expected);
+};
+sim.render(0);
+jobAt(105,95,1);
+jobAt(114,91,2);
+for(const [name,expected] of [['Borhan',3],['Carlos',5]]){
+  const n=sim.people.find(n=>n.name===name);
+  sim.teleport(98,Math.floor(n.py/32));sim.talk();
+  for(let i=0;i<50&&!element('dialog').hidden;i++)sim.talk();
+  assert.equal(shift.s.job,expected);
+  if(expected===3)jobAt(...shift.target().slice(1),4);
+}
+sim.teleport(110,81);sim.talk();assert(sim.driving);
+for(const [y,expected] of [[76,6],[63,7],[76,8],[63,9],[72,10]]){
+  const dir=y*32<sim.player.y?'up':'down';
+  Input.keys[dir]=true;
+  for(let i=0;i<300&&Math.abs(sim.player.y-(y*32+30))>6;i++)sim.step(1/60);
+  Input.keys[dir]=false;sim.step(.02);
+  element('work').onclick();assert.equal(shift.s.job,expected);
+  sim.render(1);
+}
+sim.talk();assert(!sim.driving);
+jobAt(110,36,-1);assert(shift.s.cash>0&&shift.s.day===2);
+element('work').onclick();assert.equal(shift.s.job,0);
+assert(sim.blocked(111*32,96*32,sim.player),'Parked Tacoma should block walking through the truck');
+element('toast').hidden=true;
+let peak=0;
+for(let i=0;i<2400;i++){
+  shift.tick(.05,0);sim.floor.tick(.05);peak=Math.max(peak,sim.floor.line.length);
+}
+assert(peak>4,'Rush should grow checkout line');
+assert(element('toast').hidden,'Unexpected announcement during two minutes of shopping traffic');
+// July side story uses its own checkpoints and keeps the regular shift intact.
+element('badge').onclick();element('edit').onclick();
+element('fuzz').onclick();element('applyLook').onclick();
+assert(shift.s.peachFuzz&&Game.player.look.casio);
+element('toggleStory').onclick();
+assert(sim.story.active());assert(!element('cinema').hidden);
+const advanceScene=()=>{
+  assert(!element('cinema').hidden);
+  assert(sim.story.camera(.1));sim.render(1);element('nextScene').onclick();
+};
+advanceScene();
+for(let i=0;i<6;i++){
+  const [,x,y,name]=shift.target();
+  if(name){
+    const n=sim.people.find(p=>p.name===name);
+    sim.teleport(Math.floor(n.px/32)-1,Math.floor(n.py/32));
+    sim.talk();
+    for(let j=0;j<20&&!element('dialog').hidden;j++)sim.talk();
+    assert(shift.s.friends[name]>=2);
+  }else{
+    assert(reached.has(x+','+y));sim.teleport(x,y);element('work').onclick();
+  }
+  advanceScene();assert.equal(shift.s.chapter,i+1);
+}
+assert(shift.s.julyDone&&!sim.story.active());assert.equal(shift.s.job,0);
+new vm.Script(fs.readFileSync(path.join(www,'js/game.js'),'utf8')).runInContext(sandbox);
+assert(Game.debug.shift.s.julyDone);
+assert.equal(Game.debug.shift.s.peachFuzz,true);
+// Walk from the house to the driveway, drive both ways and keep the shift.
+element('stone-oak').onclick();
+const trip=Game.debug,place=()=>trip.home.p.place;
+assert.equal(place(),'inside');trip.render(0);trip.talk();
+assert.equal(place(),'yard');trip.render(0);
+function travel(key,frames){
+  Input.keys[key]=true;
+  for(let i=0;i<frames;i++)trip.step(1/60);
+  Input.keys[key]=false;
+}
+travel('down',36);travel('left',78);
+trip.talk();assert.equal(place(),'road');trip.render(.2);
+travel('up',50);
+const before=trip.home.p.speed;
+travel('down',8);assert(trip.home.p.speed<before);
+travel('right',10);assert(trip.home.p.y>268);
+trip.shift.s.weather=2;trip.render(2);
+travel('up',1000);assert.equal(place(),'store');
+assert.equal(trip.shift.s.job,0);
+trip.talk();assert.equal(place(),'road');
+travel('up',1000);assert.equal(place(),'yard');
+assert(trip.shift.s.peachFuzz);
+// The far kiosk accepts an order. Only collection grants food and energy.
+trip.home.enter('store',0,0);trip.teleport(116,52);trip.shift.s.energy=52;
+trip.talk();
+for(let i=0;i<12&&!element('dialog').hidden;i++)trip.talk();
+assert.equal(trip.shift.s.ticket,101);assert.equal(trip.hotdogs,0);
+assert.equal(trip.shift.s.energy,52);
+new vm.Script(fs.readFileSync(path.join(www,'js/game.js'),'utf8')).runInContext(sandbox);
+element('startBtn').onclick();
+const pickup=Game.debug;
+assert.equal(pickup.shift.s.ticket,101);
+pickup.teleport(110,51);pickup.render(2);pickup.talk();
+for(let i=0;i<8&&!element('dialog').hidden;i++)pickup.talk();
+assert.equal(pickup.hotdogs,1);assert.equal(pickup.shift.s.energy,100);
+assert.equal(pickup.shift.s.ticket,undefined);
 console.log(`PASS: ${scripts.length} scripts; ${width}×${map.tiles.length} map; ${map.props.length} fixtures; assets, spawns, doors, reachability, dialogue, forklift exit, saving, input.`);

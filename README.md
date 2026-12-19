@@ -6,7 +6,26 @@ A top-down pixel game where Preston, a forklift driver, walks the whole warehous
 
 Open `www/index.html` in Chrome or Safari (double-click it). Arrow keys or WASD to walk, Space to talk, M for the map.
 
-After you change a file, save it and refresh the browser.
+To serve the current files from this project, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory www` and open [the game](http://127.0.0.1:8000). If that server is already running, just refresh. Use the same browser and address to keep your save.
+
+### Christmas in July
+
+Choose **Christmas in July** on the title screen or **ID → July story** during play. Preston drives his lifted gray Tacoma to work with Lou’s Christmas tree in the bed. Follow the gold marker to meet Lou in the south lot. Use **F / WORK** at marked locations, **Space / TALK** with employees, and **Continue** during scenes. The regular checklist pauses until the story ends or you pause it from ID. The first completion earns $30 and 75 XP.
+
+### Stone Oak and the Tacoma
+
+Choose **Stone Oak • Home** on the title screen. Walk to the bed to sleep until 7 AM or the kitchen to eat. Use **Space / USE** at the exit and beside the Tacoma. Both trips use a driver’s-eye view. Hold **W / ↑** to accelerate, **S / ↓** to brake, **A / D** to steer and **Space** to honk. On a touchscreen, drag up to drive, down to brake and sideways to steer. To leave work, stand beside the Tacoma in the south lot and use **Space / DRIVE**. Your shift pauses while away.
+
+Open **ID → Preston** to see the Casio A68 Borhan gave him. The only appearance option adds three faint mustache hairs. The clock follows game time. Use **ID → Weather** to cycle through automatic weather, clear skies, rain and storms. **H** or **ID → Hide HUD** hides the interface. Press **H** again or tap the small circle to restore it. Zoom the warehouse with the mouse wheel, **+ / −**, or the zoom buttons under **ID**.
+
+### Your first shift
+
+Follow the gold marker southwest from the entrance to the cart. Press **F / WORK** beside it, then again at the return. **Space / TALK** starts conversations and boards or exits the truck. **I / ID** pauses play and shows your checklist, gear, rank and friendships. **M / MAP** shows the whole warehouse.
+
+Borhan assigns spill cleanup. Carlos needs two pallets moved north to the water shelf. On the forklift, use **F / LIFT** at the pallet and at the shelf. Reverse to pick up the second load. Recharge at the yellow bay and clock out on foot at the office with **F**. Press **F** again for another shift. An empty battery allows slow travel to the charger. Order the $1.50 combo at any food court kiosk with **Space / TALK**. Walk to the pickup window on the left and press it again to collect your food and restore energy. Your ticket survives a reload.
+
+Run `npm test` for automated checks and `npm run bundle` to refresh the standalone copy in `dist/prestons-shift.html`.
+
 
 ## Project layout
 

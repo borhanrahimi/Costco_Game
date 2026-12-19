@@ -714,6 +714,7 @@ window.Tiles = (() => {
   };
   for(const type of Object.keys(medicinePallets)) PROPS[type]={w:2,h:2};
   const propCache = new Map();
+  PROPS.blueCar=PROPS.redCar={w:2,h:4};
   function propImage(type, rotation = 0){
     if(rotation === -90){
       const key=type+":north-up";
@@ -1712,28 +1713,35 @@ window.Tiles = (() => {
       });
     }
     if(type === "foodKioskBank"){
-      img=canvas(192,82,(g,R)=>{
-        R(4,76,184,5,"rgba(0,0,0,.2)");R(5,72,182,7,"#69757a");
-        R(4,34,184,5,"#59646a");
+      img=canvas(192,56,(g,R)=>{
+        R(2,51,188,5,"#33393966");
         for(let i=0;i<6;i++){
           const x=i*32;
-          R(x+8,34,17,40,"#3d474d");R(x+5,4,23,34,"#20292e");
-          R(x+8,7,17,26,"#dcecea");R(x+10,9,13,5,"#c52b32");
-          R(x+11,11,11,1,"#ffffff");R(x+10,17,6,6,"#d8a24c");
-          R(x+18,17,5,6,"#ca4a37");R(x+10,27,13,3,"#315b91");
+          R(x+4,48,24,5,"#53616a");R(x+9,26,14,23,"#39444a");
+          R(x+10,27,3,21,"#617076");R(x+6,1,21,29,"#19232c");
+          R(x+8,3,17,24,"#f4f2e7");R(x+8,3,17,4,"#c8232e");
+          for(let j=0;j<4;j++){
+            const a=x+9+j%2*8,b=9+Math.floor(j/2)*7;
+            R(a,b,6,4,["#e3a432","#cb6934","#89a54e","#dfbc81"][j]);R(a,b+4,5,1,"#697178");
+          }
+          R(x+9,23,15,3,"#175997");R(x+18,31,11,12,"#19242b");
+          R(x+20,33,7,4,"#8ec2cc");R(x+20,39,7,2,"#aabeab");
+          R(x+11,34,6,2,"#171f24");R(x+12,36,5,5,"#f8f5e8");
         }
       });
     }
     if(type === "foodCourtTable"){
       img=canvas(96,78,(g,R)=>{
-        R(8,70,80,6,"rgba(0,0,0,.18)");
-        R(23,29,50,27,"#e8e7e1");R(25,30,46,4,"#ffffff");
-        R(29,56,6,14,"#707a7e");R(61,56,6,14,"#707a7e");
-        // Exactly four single-person red chairs: north, south, west and east.
-        R(38,13,20,11,"#c72c31");R(41,24,14,5,"#7a2025");
-        R(38,61,20,10,"#c72c31");R(41,56,14,5,"#7a2025");
-        R(7,36,13,20,"#c72c31");R(76,36,13,20,"#c72c31");
-        R(39,38,18,8,"#f4f1e8");R(43,40,10,2,"#315b91");
+        const oval=(x,y,a,b,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill();};
+        oval(48,59,44,16,"#353a4038");
+        for(const [x,y] of [[48,11],[13,38],[83,38],[48,62]]){
+          R(x-3,y,6,12,"#616c73");R(x-2,y,2,11,"#b9c2c4");
+          R(Math.min(x,48),y+9,Math.abs(x-48),3,"#707d84");
+          oval(x,y+3,10,7,"#8b2430");oval(x,y,10,6,"#d02b32");R(x-6,y-4,10,1,"#fa7975");
+        }
+        R(45,20,6,38,"#636e74");
+        R(21,21,54,34,"#8d928d");R(21,18,54,34,"#e9e8de");R(22,18,52,2,"#ffffff");
+        R(41,22,14,9,"#89969b");R(42,21,12,6,"#faf8ed");R(44,23,8,2,"#4a555d");
       });
     }
     if(type === "hearingBooths"){
@@ -1861,16 +1869,18 @@ window.Tiles = (() => {
         const round=(x,y,w,h,r,color)=>{g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();};
         const metal=g.createLinearGradient(0,0,64,0);metal.addColorStop(0,"#747f85");metal.addColorStop(.35,"#d3d9d8");metal.addColorStop(.7,"#a2adae");metal.addColorStop(1,"#67747b");
         if(type==="selfCheckout"){
-          round(3,90,58,8,4,"rgba(0,0,0,.2)");
-          round(8,49,43,44,6,"#4f5b61");round(10,52,38,38,4,"#606e74");
-          round(4,43,52,14,5,metal);round(10,46,24,7,3,"#303e44");
-          round(15,48,14,2,1,"#de4b4f");
-          round(23,18,6,27,2,"#7e8b8e");
-          round(8,6,39,29,5,"#26343d");round(11,9,33,22,3,"#cae6db");
-          g.font="italic 10px Arial";g.textAlign="center";g.fillStyle="#43846b";g.fillText("Open",27,24);
-          round(46,26,13,20,3,"#293a44");round(48,29,9,7,2,"#93b9c6");
-          for(let y=39;y<44;y+=2)round(49,y,7,1,.5,"#d5dbd5");
-          round(48,64,14,5,2,metal);round(14,74,23,2,1,"#36444b");
+          round(1,92,62,8,4,"#14203055");
+          round(4,67,55,28,3,"#304557");round(6,72,51,18,2,"#226299");
+          round(1,53,62,21,4,metal);round(6,56,22,14,2,"#222e34");
+          round(9,59,16,8,1,"#752333");round(9,62,16,2,1,"#ff5b50");
+          for(let x=34;x<60;x+=4)round(x,55,2,16,1,"#d7e4e9");
+          round(17,42,6,15,1,"#5a6974");round(2,23,36,27,3,"#1a2930");
+          round(5,26,30,20,1,"#edf3ec");round(5,26,30,5,1,"#20548a");
+          g.font="bold 8px Arial";g.textAlign="center";g.fillStyle="#174885";g.fillText("SCAN",20,41);
+          round(44,38,14,19,2,"#16232e");round(46,40,10,6,1,"#91c9df");
+          for(let y=48;y<55;y+=3)round(47,y,8,1,0,"#f2f3e8");
+          round(21,77,22,5,1,"#14263b");round(24,80,16,7,1,"#f1efdf");
+          round(40,32,3,22,1,"#455264");round(39,27,6,8,2,"#64dd9e");
         }else{
           round(3,94,58,7,3,"rgba(0,0,0,.18)");
           round(5,9,27,87,4,metal);round(7,11,23,23,2,"#dce0db");
@@ -1967,33 +1977,46 @@ window.Tiles = (() => {
       });
     }
     if (type === "checkoutLane"){
-      img=canvas(192,76,(g,R)=>{
-        const rounded=(x,y,w,h,r,col)=>{g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();};
-        rounded(4,62,184,10,5,"rgba(0,0,0,.23)");
-        rounded(8,35,174,30,7,"#434c53");
-        R(16,45,158,15,"#242b30");
-        for(const x of [20,51,82]){R(x,48,25,12,"#28578e");R(x+3,50,19,3,"#cbdce3");}
-        R(16,60,7,9,"#22282c");R(165,60,7,9,"#22282c");
-        const steel=g.createLinearGradient(0,19,0,44);
-        steel.addColorStop(0,"#eff2ef");steel.addColorStop(.45,"#aab5ba");steel.addColorStop(1,"#68767e");
-        rounded(3,19,185,26,10,steel);
-        rounded(9,23,113,17,7,"#171e22");
-        R(15,25,100,1,"#424c51");
-        for(let x=24;x<116;x+=12) R(x,27,1,10,"#2e383e");
-        // Scanner window and rounded packing shelf at the cashier end.
-        rounded(125,23,23,17,3,"#283137");R(128,26,17,10,"#742b30");R(130,29,13,2,"#f25c51");
-        rounded(151,23,31,16,5,"#d4dddf");
-        R(140,6,4,18,"#58646c");
-        rounded(127,0,31,18,3,"#232b31");R(130,3,25,11,"#80b9c6");R(132,5,12,2,"#cee7e9");
-        rounded(166,7,16,17,3,"#222c32");R(169,9,10,6,"#89a5b6");
-        R(171,17,2,2,"#55ad77");R(175,17,2,2,"#ce6456");
-        R(6,39,180,3,"#ae2830");
+      img=canvas(192,88,(g,R)=>{
+        const round=(x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();};
+        const steel=g.createLinearGradient(0,32,0,59);
+        for(const [a,c] of [[0,"#f5f6ef"],[.24,"#b1bbbe"],[.66,"#e1e7e5"],[1,"#68767c"]])steel.addColorStop(a,c);
+        round(3,77,188,10,5,"#141e2b55");
+        R(8,56,176,27,"#27313a");R(6,53,180,24,"#c02832");
+        R(8,59,177,3,"#801822");R(8,75,176,2,"#92222c");
+        // Reused shipping cartons in the open packing cubby.
+        R(130,59,51,19,"#352e2b");
+        for(const x of [133,156]){
+          R(x,63,21,14,"#b38552");R(x,63,21,3,"#ebc17f");R(x+7,65,7,3,"#624330");
+          R(x+2,71,17,4,x===133?"#356344":"#b83b2c");
+        }
+        R(10,63,76,11,"#eae9de");
+        for(let i=0;i<3;i++)R(12,65+i*3,18-i*3,2,"#195b98");
+        g.font="italic 900 10px Arial";g.fillStyle="#c32331";g.fillText("COSTCO",31,72);
+        R(91,61,34,17,"#69737a");for(let i=0;i<4;i++)R(96,64+3*i,23,1,"#344048");
+        round(1,31,190,28,6,steel);
+        round(5,34,92,20,3,"#181c20");R(8,36,86,1,"#3f464c");
+        for(const x of [6,94])R(x,36,2,16,"#66727b");
+        for(let x=134;x<185;x+=5){R(x,35,2,18,"#a0aaaf");R(x,35,1,18,"#fbfbf6");}
+        // Dual scanner glass, raised receipt printer and pivoting pin pad.
+        R(99,33,30,21,"#46545c");R(101,35,26,17,"#202a34");
+        R(103,37,22,13,"#592931");R(105,39,3,9,"#92525a");R(103,43,22,1,"#ff544e");
+        round(100,21,28,15,2,"#25313b");R(104,24,20,9,"#12171e");R(106,29,16,2,"#e44f47");
+        R(134,25,17,12,"#434f56");R(136,27,13,2,"#1c252c");R(137,19,11,9,"#fffef2");
+        for(let i=0;i<3;i++)R(139,21+i*2,7,1,"#9da8aa");
+        R(88,49,5,13,"#44505a");round(82,49,17,20,2,"#2c343e");
+        R(84,51,13,6,"#96cfe5");
+        for(let i=0;i<3;i++)for(let j=0;j<3;j++)R(85+4*i,59+j*3,3,2,j===2?["#f85a52","#edb844","#36be77"][i]:"#c8cfd3");
+        // Pole-mounted customer total sits above the takeaway rollers.
+        R(166,13,4,22,"#57616b");R(167,15,1,19,"#b4bfc1");
+        round(148,8,42,17,3,"#202932");R(151,11,36,11,"#102621");
+        R(3,55,79,2,"#f5f3eb");R(99,55,90,2,"#f5f3eb");
       });
     } else if (type === "foodCourtWest"){
-      // Rotate the complete counter artwork clockwise: its service edge faces left.
+      // Rotate the north-up 8x5 artwork for the original west-facing footprint.
       const original=propImage("foodCourtFront");
       img=canvas(160,256,(g) => {
-        g.translate(140,0); g.rotate(Math.PI/2); g.drawImage(original,0,0,256,140);
+        g.translate(160,0); g.rotate(Math.PI/2); g.drawImage(original,0,0);
       });
     } else if (type === "forklift"){
       img = canvas(64, 120, (g, R) => {
@@ -2092,37 +2115,59 @@ window.Tiles = (() => {
         R(0,88,32,8,"rgba(0,0,0,.15)");
       });
     } else if (type === "foodCourtFront"){
-      img = canvas(448, 140, (g, R) => {
-        R(0,0,448,140,"#e8e8e1"); R(0,0,448,4,"#ffffff");
-        // Continuous red-bordered photographic-style menu panels.
-        const names=["PIZZA","CHICKEN BAKE","SANDWICH","HOT DOG + SODA","SALAD","DRINKS"];
-        const prices=["1.99","3.99","6.99","1.50","6.99","SODA"];
-        g.textAlign="center"; g.textBaseline="middle";
+      img=canvas(256,160,(g,R)=>{
+        const oval=(x,y,a,b,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill();};
+        const text=(str,x,y,size,c)=>{g.textAlign="center";g.textBaseline="middle";g.fillStyle=c;g.font="bold "+size+"px Arial";g.fillText(str,x,y);};
+        const stainless=g.createLinearGradient(0,0,256,0);
+        ["#929fa3","#edf0ea","#849095","#f7faf8","#9aa4a6"].forEach((c,i)=>stainless.addColorStop(i/4,c));
+        R(0,0,256,160,"#c5c7c0");
+        for(let y=0;y<160;y+=10)for(let x=0;x<256;x+=16)R(x,y,15,9,"#ebece6");
+        R(0,0,256,4,"#be2230");R(0,68,256,4,"#35404a");
+        for(let i=0;i<4;i++){
+          const x=2+63*i;
+          R(x,6,62,60,"#bd2630");R(x+2,8,58,56,"#fffdf1");
+          R(x+4,10,54,29,["#503025","#315f7b","#6d3924","#82b5c5"][i]);
+          if(i===0){
+            oval(x+31,24,22,13,"#cd7229");oval(x+31,24,19,11,"#ffcb56");
+            for(const [a,b] of [[20,24],[36,18],[31,27],[42,26],[26,18]])oval(x+a,b,3,2.5,"#b63722");
+          }else if(i===1){
+            R(x+7,16,12,19,"#e7e9dd");R(x+8,20,10,9,"#ce2634");R(x+13,11,2,6,"#fff");
+            oval(x+37,26,18,9,"#efaa50");oval(x+37,25,17,5,"#9a3820");
+            for(let n=0;n<30;n++)R(x+22+n,24+Math.sin(n*.7)*2,2,2,"#ffdb44");
+          }else if(i===2){
+            oval(x+31,25,23,10,"#d48637");oval(x+31,23,22,8,"#edb859");
+            for(let a=0;a<8;a++)R(x+12+a*5,20+a%3*3,3,2,"#bf7025");
+            oval(x+49,25,5,6,"#fff0cf");
+          }else{
+            R(x+21,22,21,14,"#b32331");R(x+20,21,23,3,"#fffcf0");
+            for(let a=0;a<4;a++)oval(x+31+a%2,20-a*3,11-a*2,4,"#fff4d9");
+          }
+          text(["PIZZA SLICE","HOT DOG + SODA","CHICKEN BAKE","ICE CREAM"][i],x+31,45,6.7,"#222d34");
+          text(["$1.99","$1.50","$3.99","$1.99"][i],x+31,56,13,"#17447b");
+        }
+        // Tiled service wall, warming cabinet, pass and soda fountain.
+        R(3,74,250,57,stainless);R(6,78,245,50,"#303a3c");
+        R(6,78,57,12,"#faf7e8");text("PICK UP",34,84,9,"#be1e2c");
+        R(66,78,62,48,"#693d24");R(67,79,60,3,"#ffea9c");
+        for(let y=90;y<124;y+=13){
+          oval(97,y,24,5,"#efb450");
+          for(let i=0;i<6;i++)R(80+i*6,y-2+i%2*2,4,2,"#be482a");
+          R(66,y+4,62,2,"#b3bab9");
+        }
+        R(95,78,3,48,"#bac3c5");R(69,84,4,39,"#ffffff33");
+        for(let i=0;i<3;i++){
+          R(132,80+i*15,50,14,"#89969a");R(134,84+i*15,39,7,"#273436");
+          R(137,89+i*15,32,1,"#e18f52");R(177,84+i*15,2,3,"#bdf44f");
+        }
+        R(186,78,65,49,"#162533");
         for(let i=0;i<6;i++){
-          const x=4+i*73;
-          R(x,6,70,64,"#ae302b"); R(x+2,8,66,60,"#faf9f1");
-          R(x+4,10,62,33,"#63472f");
-          R(x+11,19,48,16,"#d9a35d"); R(x+15,23,40,7,i===3?"#a43827":"#ae6b34");
-          if(i===0){ for(let k=0;k<5;k++) R(x+16+k*8,22+(k%2)*5,4,4,"#ba3228"); }
-          if(i===3){ R(x+5,13,9,25,"#285493"); R(x+6,15,7,3,"#f5f5f0"); }
-          R(x+17,11,37,6,"#242527");
-          g.font="bold 5px Arial"; g.fillStyle="#ffffff"; g.fillText("KIRKLAND",x+35,14);
-          g.font="bold 6px Arial"; g.fillStyle="#24282d"; g.fillText(names[i],x+35,48);
-          g.font="bold 14px Arial"; g.fillStyle="#244979"; g.fillText(prices[i],x+35,60);
+          const x=189+i*10;
+          R(x,82,8,16,["#c12234","#2865b4","#98b437","#dd8239","#376651","#bc2539"][i]);
+          R(x+1,88,6,2,"white");R(x+2,99,4,7,"#a3b0b2");R(x+3,106,2,6,"#829094");
         }
-        // Service windows, stainless kitchen and pickup ledge.
-        for(const x of [6,106,206]){
-          R(x,76,90,38,"#929a98"); R(x+4,78,82,30,"#3c4443");
-          for(let y=83;y<108;y+=8) R(x+8,y,72,2,"#aeb8b7");
-          R(x+10,92,24,7,"#c89151"); R(x+42,92,24,7,"#c89151");
-        }
-        R(169,73,90,12,"#ffffff"); g.font="bold 7px Arial"; g.fillStyle="#a82d28"; g.fillText("ORDER PICK-UP",214,79);
-        // Soda dispensers at the right end.
-        R(321,77,119,38,"#232b31");
-        for(let x=326;x<435;x+=18){ R(x,80,13,15,"#28568d"); R(x+2,84,9,3,"#ffffff"); R(x+4,97,5,8,"#afb8bd"); }
-        R(0,114,448,6,"#c3cbcd"); R(0,114,448,2,"#ffffff");
-        R(0,120,448,16,"#f3f3ed"); R(0,136,448,4,"#9c8c75");
-        R(0,128,448,2,"#d4d8d6");
+        R(189,119,59,3,"#839098");
+        R(0,125,256,14,stainless);R(0,126,256,2,"#ffffff");R(0,139,256,3,"#b5282c");
+        R(0,156,256,4,"#77838a");
       });
     } else if (type === "entranceFacade"){
       img = canvas(1088, 160, (g, R) => {
@@ -2223,6 +2268,17 @@ window.Tiles = (() => {
           R(x + 1, 62, 2, 14, "#778187"); R(x + 12, 62, 2, 14, "#778187");
           R(x - 1, 75, 5, 5, "#23272a"); R(x + 11, 75, 5, 5, "#23272a");
         }
+      });
+    }
+    if(type==="blueCar"||type==="redCar"){
+      const paint=type==="blueCar"?"#416da1":"#b63741";
+      img=canvas(64,136,(g,R)=>{
+        R(3,8,61,128,"#26313b66");R(2,5,59,124,"#232b31");
+        R(4,2,55,120,paint);R(7,17,49,78,"#1c3546");
+        R(10,19,43,11,"#7194aa");R(10,35,43,40,paint);
+        R(13,36,37,2,"#ffffff66");R(10,80,43,12,"#496779");
+        for(const x of [7,43]){R(x,4,13,5,"#ff7037");R(x,114,13,6,"#ffefb3");}
+        R(21,121,20,5,"#deddd6");
       });
     }
     propCache.set(type, img);

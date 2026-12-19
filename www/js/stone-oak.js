@@ -1,0 +1,170 @@
+// Stone Oak uses a separate scene so a trip never moves the warehouse forklift.
+window.createStoneOak=(shift,story,look,save)=>{
+  const s=shift.s;
+  const p=s.trip??={place:"store",x:300,y:260,dir:"down",distance:0,speed:0};
+  s.minutes??=480+s.time;
+  const active=()=>p.place!=="store",road=()=>p.place==="road";
+  const clamp=(a,b,c)=>Math.max(b,Math.min(c,a));
+  const clock=()=>[Math.floor(s.minutes/60)%24,Math.floor(s.minutes)%60].map(n=>String(n).padStart(2,"0")).join(":");
+  const near=(x,y,r=46)=>Math.hypot(p.x-x,p.y-y)<r;
+  const modes=["Auto","Clear","Rain","Storm"];
+  const weather=()=>modes[s.weather||0];
+  let gait=0,moving=false,brake=false,flash=0,stormTimer=4,noiseTime=0;
+  const hour=()=>s.minutes%1440/60;
+  const dark=()=>clamp(Math.abs(hour()-13)-5,0,2)/2;
+  const rain=()=>s.weather||[1,2,3,1][Math.floor(s.minutes/120)%4];
+  function enter(place,x,y){
+    Object.assign(p,{place,x,y,speed:0,dir:"down"});
+    Input.reset();save();
+  }
+  function drive(toHome){
+    p.toHome=toHome;p.distance=0;p.turn=0;
+    enter("road",0,268);
+  }
+  const inside=()=>p.place==="inside";
+  const furniture=[[41,80,127,69],[230,78,153,41],[457,75,112,46],[383,175,140,50],[104,228,109,54]];
+  const yard=[[40,75,480,98],[65,207,186,60],[547,178,43,41]];
+  function prompt(){
+    if(road())return (p.toHome?"Stone Oak":"Warehouse")+" • "+Math.round(p.distance/36)+"% • ↑ drive · ↓ brake · ← → steer";
+    if(inside()){
+      if(near(303,288))return "Space • Go outside";
+      if(near(108,165,60))return "Space • Sleep until 7 AM";
+      if(near(515,139,50))return "Space • Make breakfast";
+      return "Stone Oak • Home";
+    }
+    if(near(331,189))return "Space • Go inside";
+    if(near(158,276,85))return "Space • Drive to work";
+    return "← Tacoma   •   Front door ↑";
+  }
+  function use(){
+    if(road()){Sound.beep(330,.18,"triangle",.08);Sound.beep(409,.18,"triangle",.06);return;}
+    if(inside()){
+      if(near(303,288))enter("yard",330,205);
+      else if(near(108,165,60)){s.minutes=420;s.energy=100;Sound.beep(640,.15);}
+      else if(near(515,139,50)){s.energy=100;Sound.beep(800,.1);}
+    }else if(near(331,189))enter("inside",303,257);
+    else if(near(158,276,85))drive(false);
+    save();
+  }
+  function step(dt){
+    const k=Input.keys,stick=Input.stick;
+    let dx=Number(k.right)-Number(k.left),dy=Number(k.down)-Number(k.up);
+    if(stick.id!==null){dx=stick.dx;dy=stick.dy;}
+    if(road()){
+      const throttle=-dy;
+      p.turn=((p.turn||0)+(dx-(p.turn||0))*Math.min(1,dt*7));
+      brake=throttle<-.1;
+      p.speed=clamp(p.speed+dt*(brake?-360:throttle>.1?155*throttle:-78),0,260);
+      p.distance+=p.speed*dt;
+      p.y=clamp(p.y+p.turn*dt*p.speed*.45,218,315);
+      if(p.distance>=3600){
+        if(p.toHome)enter("yard",163,283);
+        else enter("store",0,0);
+      }
+      return;
+    }
+    const d=Math.max(1,Math.hypot(dx,dy));
+    moving=Math.hypot(dx,dy)>.15;
+    if(!moving)return;
+    p.dir=Math.abs(dx)>Math.abs(dy)?dx>0?"right":"left":dy>0?"down":"up";
+    const clear=(x,y)=>!(inside()?furniture:yard).some(([a,b,w,h])=>x>a-6&&x<a+w+6&&y>b-3&&y<b+h+6);
+    const x=clamp(p.x+dx/d*dt*127,35,573),y=clamp(p.y+dy/d*dt*127,inside()?84:173,307);
+    if(clear(x,p.y))p.x=x;
+    if(clear(p.x,y))p.y=y;
+    gait+=dt*12;
+  }
+  function atmosphere(dt,outside){
+    s.minutes=(s.minutes+dt*(road()?4:2))%1440;
+    flash=Math.max(0,flash-dt);
+    if(outside&&rain()===3&&(stormTimer-=dt)<0){
+      flash=.13;stormTimer=7+Math.random()*11;Sound.noise(.95,145,.22);
+    }
+    if((noiseTime-=dt)<=0){
+      noiseTime=.75;
+      if(road())Sound.beep(57+p.speed*.28,1,"triangle",.042);
+      if(outside&&rain()>1)Sound.noise(1.4,3200,.032);
+      else if(!active()&&!outside)Sound.noise(1.4,490,.017);
+    }
+  }
+  function sky(g,w,h,t,outside){
+    const sunset=Math.max(0,1-Math.abs(hour()-18.5));
+    g.fillStyle="rgba(255,126,55,"+sunset*.19+")";g.fillRect(0,0,w,h);
+    g.fillStyle="rgba(9,20,61,"+dark()*(outside ? .54 : .16)+")";g.fillRect(0,0,w,h);
+    if(!outside||rain()===1)return;
+    g.fillStyle="#2d465e44";g.fillRect(0,0,w,h);
+    g.strokeStyle="#c1e2f888";g.lineWidth=1;g.beginPath();
+    for(let i=0;i<(rain()===3?225:115);i++){
+      const x=(i*139+w-(t*100)%w)%w,y=(i*73+t*(270+i%7*24))%h;
+      g.moveTo(x,y);g.lineTo(x-3,y+10);
+    }
+    g.stroke();
+    if(flash>0){g.fillStyle="#e8eefe44";g.fillRect(0,0,w,h);}
+  }
+  function render(g,w,h,t){
+    if(road())return drawTacomaCab(g,w,h,t,p,clock(),dark(),rain(),sky);
+    const scale=Math.max(h/340,w/610);
+    const center=road()?305:clamp(p.x,w/scale/2,610-w/scale/2);
+    g.save();g.translate(w/2-center*scale,(h-340*scale)/2);g.scale(scale,scale);
+    const r=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b);};
+    const text=(v,x,y,c="#fff")=>{g.font="bold 10px monospace";g.fillStyle=c;g.textAlign="center";g.fillText(v,x,y);};
+    const windowPane=(x,y)=>{
+      r(x-4,y-4,67,49,"#fff1d2");r(x,y,59,41,dark()>.35?"#ffd785":"#739eaf");
+      r(x+28,y,3,41,"#e5e4cd");r(x,y+19,59,3,"#e5e4cd");r(x-6,y+41,71,5,"#674735");
+    };
+    const tree=(x,y)=>{
+      r(x-5,y-60,10,60,"#74533e");r(x-29,y-77,58,47,"#275547");
+      r(x-22,y-91,43,45,"#41734c");r(x-16,y-94,26,16,"#70984f");
+    };
+    const ride=(x,y,moving,left=false)=>{
+      const opts={x,y,moving,left,distance:moving?p.distance:0,lights:moving&&(dark()>.2||rain()>1),brake:moving&&brake};
+      if(rain()>1){
+        g.save();g.globalAlpha=.16;g.translate(0,y);g.scale(1,-.38);
+        story.truck(g,t,{...opts,y:0});g.restore();
+      }
+      story.truck(g,t,opts);
+    };
+    if(inside()){
+      r(0,0,610,340,"#764e3b");
+      for(let y=80;y<330;y+=13)for(let x=-(y%3)*31;x<610;x+=96)r(x,y,95,12,y%2?"#b77c51":"#c78e60");
+      r(0,0,610,79,"#8da99b");r(0,71,610,8,"#f8deb4");
+      windowPane(187,18);windowPane(382,18);
+      // Wall clock, bedside light and handwoven rug trim.
+      r(14,81,26,20,"#67412e");r(23,57,4,24,"#b59152");
+      r(16,49,18,17,"#ffe7a3");r(13,64,24,4,"#faad51");
+      r(473,17,63,23,"#51372d");text(clock(),504,32,"#ffdb8d");
+      r(241,151,130,99,"#245865");r(247,157,118,87,"#cb714b");r(252,162,108,77,"#e2b579");
+      for(let i=0;i<10;i++){
+        for(const y of [147,249])r(244+i*13,y,6,5,"#f1d2a9");
+        for(const y of [167,229])r(257+i*10,y,5,4,"#ad6745");
+      }
+      r(41,53,127,96,"#593936");r(45,63,119,78,"#f6e6ca");r(50,69,40,22,"#fffaf2");r(48,96,114,47,"#416c91");
+      r(48,100,114,4,"#94c2c7");
+      r(230,70,153,49,"#714239");r(253,20,106,68,"#1f2530");r(258,25,96,57,"#334960");text("STONE OAK",306,57);
+      r(457,59,112,62,"#537368");r(455,54,116,12,"#dfccb3");r(469,55,23,8,"#69858a");
+      for(const x of [478,516,550])r(x,77,9,3,"#d9ceb4");
+      r(383,155,140,70,"#68352b");for(const x of [390,433,476]){r(x,158,40,52,"#c86545");r(x,181,40,26,"#e4885d");}
+      r(104,218,109,64,"#6c4636");r(104,209,109,60,"#a56740");r(132,221,36,21,"#eee4c8");r(174,224,9,12,"#29424a");
+      r(266,279,76,36,"#4f4741");text("EXIT",304,301);
+    }else{
+      r(0,0,610,340,"#a1c9d5");r(0,110,610,230,"#769453");
+      for(let i=0;i<15;i++)tree((i*55+4500)%810-70,140+i%3*8);
+      r(45,67,470,106,"#c79e78");
+      for(let y=73;y<172;y+=10)r(45,y,470,2,"#ac8464");
+      r(32,61,495,12,"#493634");
+      for(let i=0;i<12;i++)r(32+i*5,61-i*4,495-i*10,4,i%2?"#4a4041":"#554847");
+      r(64,83,189,90,"#efe2ca");for(let i=0;i<6;i++)r(70,89+i*14,177,12,"#918a7c");
+      r(303,89,55,84,"#24535a");r(312,97,37,27,"#8baaa6");r(344,140,5,6,"#ffd872");
+      windowPane(403,96);r(54,173,210,167,"#b7b6ae");r(302,173,57,167,"#ccc5af");
+      for(let i=0;i<5;i++)r(305,184+i*34,52,2,"#979486");
+      for(const x of [282,385]){
+        r(x-4,155,10,20,"#a45330");r(x-9,143,20,14,"#385d36");
+        for(let i=0;i<4;i++)r(x-8+i*5,141+(i%2)*7,4,5,"#f1bf5c");
+      }
+      tree(574,212);r(401,193,119,26,"#3a514a");text("STONE OAK",460,210);
+      ride(158,267,false,true);
+    }
+    Sprites.person(g,p.x,p.y,p.dir,moving?Math.floor(gait)%4:0,look);
+    g.restore();sky(g,w,h,t,!inside());
+  }
+  return {p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather};
+};

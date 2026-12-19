@@ -7,6 +7,6 @@
 Game.addVehicle({
   name: "Forklift",
   // Where it's parked when the game starts. Needs open floor around it.
-  position: { x: 110, y: 80, facing: "up" },
+  position: { x: 111, y: 80, facing: "up" },
   speed: 1.5,          // times Preston's walking speed
 });

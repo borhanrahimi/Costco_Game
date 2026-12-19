@@ -269,6 +269,25 @@ window.Sprites = (() => {
       r(7,1,11,4,L.sombrero);r(9,0,7,2,shade(L.sombrero,1.15));
       r(7,4,11,1,"#bc5736");
     }
+    if(dir!=="up"){
+      if(L.blink)for(const x of side?[15]:[7,14]){
+        r(x,9,3,3,skin);r(x,11,3,1,eye);
+      }
+      if(L.angryFace){
+        for(const x of side?[14]:[6,14]){
+          r(x,8,4,1,outline);r(x+(x<10?2:0),9,2,1,outline);
+        }
+        r(side?15:10,14,5,3,"#722b28");r(side?15:10,14,5,1,"#f9ece4");
+      }
+      if(L.speaking){r(side?15:10,14,4,3,"#642f29");r(side?16:11,16,2,1,"#ed8279");}
+    }
+    if(L.casio){
+      const x=side?11+sw*2:dir==="up"?2:19, y=side?29:dir==="up"?29+sw:29-sw;
+      r(x-1,y,5,2,"#818a94");r(x,y-1,3,3,"#e1e4e5");r(x,y,3,1,"#334247");
+    }
+    if(L.peachFuzz&&dir!=="up"){
+      for(const x of side?[16,18]:[10,12,13])r(x,14,1,1,"rgba(83,48,28,.29)");
+    }
     return c;
   }
 
@@ -278,6 +297,13 @@ window.Sprites = (() => {
     let img = cache.get(key);
     if (!img){ img = build(dir, frame, L); cache.set(key, img); }
     const sx=L.widthScale || 1, sy=L.heightScale || 1;
+    if(L.floorLight){
+      g.save();g.translate(fx,fy);g.scale(sx,sy);
+      g.globalAlpha*=.13;
+      g.save();g.transform(1,0,0,-.38,0,0);g.drawImage(img,-12,-46);g.restore();
+      g.globalAlpha*=1.8;g.fillStyle="#102034";
+      g.beginPath();g.ellipse(L.floorLight*6,3,12,4,L.floorLight*.3,0,7);g.fill();g.restore();
+    }
     g.drawImage(img, Math.round(fx)-12*sx, Math.round(fy)-46*sy, W*sx, H*sy);
   }
 
@@ -491,6 +517,15 @@ window.Sprites = (() => {
       g.fillStyle="#a82a30"; g.fillText(text,cx*TS,y+8);
       return;
     }
+    if(kind==="selfCheckout"){
+      g.save();g.translate(cx*TS,cy*TS);
+      g.fillStyle="#771f28";g.fillRect(-76,-8,152,18);
+      g.fillStyle="#c42532";g.fillRect(-75,-7,150,15);
+      g.font="bold 13px Arial";g.textAlign="center";g.textBaseline="middle";
+      g.fillStyle="#fff";g.fillText("SELF CHECKOUT",0,1);
+      for(const x of [-66,59]){g.fillRect(x+3,-4,2,7);g.fillRect(x+1,1,6,2);g.fillRect(x+2,3,4,2);}
+      g.restore();return;
+    }
     g.font = kind === "brand" ? 'bold italic 22px "Silkscreen", monospace' : '16px "Silkscreen", monospace';
     g.textBaseline = "middle"; g.textAlign = "center";
     const w = Math.ceil(g.measureText(text).width) + (kind === "aisle" || kind === "lane" ? 10 : 16), h = 22;
@@ -506,13 +541,6 @@ window.Sprites = (() => {
       // Blue/red USDA-style shields flanking the department name.
       g.fillStyle = "#244b80"; g.fillRect(x + 4, y + 4, 8, 14); g.fillRect(x + w - 12, y + 4, 8, 14);
       g.fillStyle = "#c82027"; g.fillRect(x + 4, y + 9, 8, 4); g.fillRect(x + w - 12, y + 9, 8, 4);
-    }
-    if (kind === "selfCheckout"){
-      // Small payment badges under the wording, like the hanging Costco sign.
-      for (let i = 0; i < 4; i++){
-        g.fillStyle = i % 2 ? "#ffffff" : "#244b80";
-        g.fillRect(x + w/2 - 22 + i*12, y + h - 5, 9, 3);
-      }
     }
     if (kind === "brand"){
       g.fillStyle = "#1769aa";

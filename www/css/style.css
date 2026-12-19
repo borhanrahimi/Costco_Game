@@ -143,3 +143,38 @@ canvas { display: block; image-rendering: auto; }
   .hud { gap: 4px; font-size: 11px; }
 }
 .overlay { padding-top: max(16px, env(safe-area-inset-top, 0px)); padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+
+#task,#radar {position:absolute;top:48px;background:#102137ed;border-radius:5px}
+#task {left:0;color:#ffdb73;padding:7px 9px;max-width:calc(100% - 104px);font: bold 13px var(--body)}
+#radar {right:0;width:clamp(80px,15vw,136px);border:2px solid #142538}
+#energy {width:55px;height:10px;accent-color:#88da78}
+#work {background:#a02c26}
+#checklist {white-space:pre-wrap;text-align:left;font:600 13px/1.45 var(--display);max-height:55vh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+.toast {top:32%;width:max-content}
+@media(max-width:540px){
+  .hudbtn {padding:0 7px}
+  #energy {width:32px}
+  #dogStat,.bubble {display:none}
+  .stat {padding:6px 4px}
+  #task {font-size:11px}
+}
+@media(max-height:470px){.overlay{overflow-y:auto;padding:10px}.card{gap:6px}.title-portrait{display:none}.card h1{font-size:32px}.card p{font-size:14px}}
+.secondary {background:#275777;color:#fff;font-size:15px}
+.row,.choices {display:flex;gap:8px}
+.choices {display:grid;grid-template-columns:1fr 1fr}
+#preview {width:240px;image-rendering:pixelated;background:#253448;border-bottom:4px solid #ffa630}
+#cinema {position:absolute;inset:0;background:linear-gradient(#060911 5%,transparent 5%,transparent 64%,#060911 95%);display:grid;align-items:end}
+.sceneText {margin:0 auto;padding:12px 18px max(12px,env(safe-area-inset-bottom));max-width:520px;text-align:center;background:#060911dd;border-radius:9px}
+.sceneText strong {font:700 14px var(--display);color:var(--amber)}
+.sceneText p {margin:6px 0;font:500 16px/1.35 var(--body)}
+#nextScene {color:#ffda80}
+#record .card,#creator .card,#titleScreen .card {max-height:100%;overflow:auto;touch-action:pan-y}
+#record #checklist {max-height:calc(100dvh - 240px);margin:0}
+@media(max-height:600px){#preview{width:145px}.choices{grid-template-columns:repeat(4,1fr)}.choices button{padding:4px;font-size:11px}.sceneText{padding:5px 12px}.sceneText p{font-size:13px}}
+#preview {width:min(330px,80vw)}
+#restoreHud {position:absolute;right:12px;top:12px;opacity:.35}
+#record #checklist {max-height:calc(100dvh - 286px)}
+#titleScreen .card {gap:9px}
+#titleScreen .btn {padding:11px 17px}
+@media(max-height:520px){#titleScreen .title-portrait,#titleScreen p{display:none}#preview{width:200px}#record #checklist{max-height:28dvh}}
+.cinematic :is(.hud,.talk,.toast,.keyhint,.stick){visibility:hidden}

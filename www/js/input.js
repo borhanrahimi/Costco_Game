@@ -47,7 +47,7 @@ window.Input = (() => {
 
   // Stop iPhone zoom / scroll gestures from moving the page.
   document.addEventListener("gesturestart", e => e.preventDefault());
-  document.addEventListener("touchmove", e => e.preventDefault(), { passive:false });
+  document.addEventListener("touchmove", e => { if(!e.target.closest?.(".card"))e.preventDefault(); }, { passive:false });
 
   function reset(){
     stick.id = null; stick.dx = stick.dy = 0; stickEl.hidden = true;
