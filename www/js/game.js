@@ -221,7 +221,7 @@
     $("dName").textContent = line.who;
     $("dName").classList.toggle("player", isPlayer);
     $("dRole").textContent = line.who === talk.who.name ? talk.who.role : "";
-    const pic = isPlayer ? P.portrait : (line.who === talk.who.name ? talk.who.portrait : null);
+    const pic = isPlayer ? (P.portraitLarge||P.portrait) : (line.who === talk.who.name ? talk.who.portrait : null);
     // employees' names show as a name badge
     const speakerLook = isPlayer ? playerLook : (line.who === talk.who.name ? talk.who.look : {});
     const since = isPlayer ? P.employeeSince : (line.who === talk.who.name ? talk.who.since : null);
@@ -457,7 +457,7 @@
 
   // ---------------------------------------------------------------- update
   function outside(){
-    return home.active()?home.p.place!=="inside":player.y>87*TS||player.x>130*TS||
+    return home.active()?!["inside","gym","diner"].includes(home.p.place):player.y>87*TS||player.x>130*TS||
       (player.x>111*TS&&player.x+player.y>199*TS);
   }
   function step(dt){
@@ -504,7 +504,7 @@
         throttle=Math.min(1,throttle+dt*3);
       }
       const pushing=jobs.mounted()&&!story.active();
-      const spd = SPEED * power * (driving?throttle:pushing ? .62 : boost) * (driving ? (driving.speed || 1.5) * (reversing ? .6 : 1) : 1);
+      const spd = SPEED * power * (driving?throttle:pushing ? .62 : shift.cartCount()?1-.04*shift.cartCount():boost) * (driving ? (driving.speed || 1.5) * (reversing ? .6 : 1) : 1);
       moveEntity(player, mx*spd, my*spd, dt);
       player.anim += Math.hypot(player.x - bx, player.y - by);
     }
@@ -675,7 +675,7 @@
     // 1) floors (objects sit on concrete)
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++){
       const c = grid[ty][tx];
-      ctx.drawImage(Tiles.floor(isObject(c) ? "." : c, tx, ty), tx*TS, ty*TS);
+      ctx.drawImage(Tiles.floor(ty>=90?"lot":isObject(c) ? "." : c, tx, ty), tx*TS, ty*TS);
     }
     // soft shadows on the floor in front of objects
     // Angled entrance canopy casts a graduated shadow onto its outside apron.
@@ -715,6 +715,7 @@
     }
     for (const n of npcs) list.push({ k: n.py, npc: n });
     for (const v of vehicles) if (v !== driving) list.push({ k: v.py, veh: v });
+    if(player.dir==="up"&&!focus)floor.train(ctx);
     if(!story.arriving())list.push({ k: player.y, pl: true });
     list.sort((a, b) => a.k - b.k || (a.npc || a.pl ? 1 : 0) - (b.npc || b.pl ? 1 : 0));
 
@@ -832,7 +833,7 @@
   }
 
   function drawPlayer(t){
-    const look={...playerLook,blush:blush>0,bulky:boostKind==="energy"&&boostT>0,
+    const look={...playerLook,pushingCarts:shift.cartCount()>0,widthScale:driving?1:1.2,heightScale:driving?1:1.24,blush:blush>0,bulky:boostKind==="energy"&&boostT>0,
       blink:t%4<.14,speaking:!!talk.who&&curLine().who===P.name&&Math.sin(t*24)>0,
       floorLight:Math.round(Math.sin(t*.42+player.x/160)*4)/4};
     if (!driving){
@@ -857,33 +858,48 @@
   }
 
   // ---------------------------------------------------------------- full map screen
-  const MINI = 4;   // pixels per square on the overview map
+  const MINI = 8;   // pixels per square on the overview map
   const miniBase = $("baseMap");
   function buildMini(){
     miniBase.width = MW*MINI; miniBase.height = MH*MINI;
     const g = miniBase.getContext("2d");
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++){
-      g.fillStyle = Tiles.MINI[grid[ty][tx]] || "#cdc9c1"; g.fillRect(tx*MINI, ty*MINI, MINI, MINI);
+      g.fillStyle = ty>=90?"#515b69":Tiles.MINI[grid[ty][tx]] || "#cdc9c1"; g.fillRect(tx*MINI, ty*MINI, MINI, MINI);
     }
     props.forEach(p => {
-      g.fillStyle = p.type === "employeeLocker" ? "#8d9598" : p.type === "refrigeratedShelf" ? "#246bdf" : p.type === "groceryShelf" ? "#ff920d" : "#f2b33d";
+      g.fillStyle = p.type==="redCar"?"#b75247":p.type==="blueCar"?"#75a6ce":p.type==="checkoutLane"?"#b94339":p.type==="cartCorral"?"#607e84":p.type==="foodCourtTable"?"#358480":p.type === "employeeLocker" ? "#8d9598" : p.type === "refrigeratedShelf" ? "#246bdf" : p.type === "groceryShelf" ? "#ff920d" : "#f2b33d";
       g.fillRect(p.x*MINI, p.y*MINI, p.size.w*MINI, p.size.h*MINI);
     });
   }
+  let siteView=false;
+  $("site").onclick=()=>{siteView=true;drawMini();};
+  $("indoors").onclick=()=>{siteView=false;drawMini();};
   function drawMini(){
+    $("site").setAttribute("aria-pressed",String(siteView));
+    $("indoors").setAttribute("aria-pressed",String(!siteView));
+    $("cartLegend").textContent=shift.s.job===0||shift.s.job===1?"Carts "+shift.s.collected.length+"/10":"Carts";
     const c = $("mini"), g = c.getContext("2d");
     const r = $("stage").getBoundingClientRect();
-    const k = Math.min(Math.min(r.width - 40, 900) / miniBase.width, (r.height - 130) / miniBase.height);
+    const k = Math.min(Math.min(r.width - 40, 900) / miniBase.width, (r.height - 175) / miniBase.height);
     c.width = miniBase.width; c.height = miniBase.height;
     c.style.width = Math.floor(miniBase.width * k) + "px"; c.style.height = Math.floor(miniBase.height * k) + "px";
+    if(siteView){
+      g.save();g.scale(c.width/680,c.height/510);drawSite(g,player,shift);g.restore();return;
+    }
     g.drawImage(miniBase, 0, 0);
+    g.textAlign="center";g.textBaseline="middle";g.lineJoin="round";
+    g.font="bold 28px Arial";g.lineWidth=7;g.strokeStyle="#162743";g.fillStyle="white";
+    for(const [name,x,y] of [["Receiving",13,9],["Pharmacy",92,13],["Optical",102,20],["Deli",19,35],["Meat",12,53],["Bakery",17,76],["Produce",38,81],["Grocery",65,16],["Clothing",64,37],["Drinks",61,55],["Freezers",43,60],["Electronics",90,82],["Checkout",95,47],["Food court",115,57],["Tires",124,43],["Entrance",119,74],["Return",105,88]]){
+      g.strokeText(name,x*MINI,y*MINI);g.fillText(name,x*MINI,y*MINI);
+    }
     const u = 1 / k, s = MINI / TS;
     const dot = (x, y, col, rad) => { g.fillStyle = "#0c0d11"; g.beginPath(); g.arc(x*s, y*s, rad + 2*u, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x*s, y*s, rad, 0, 7); g.fill(); };
-    npcs.forEach(n => dot(n.px, n.py - 16, n.talked ? "#7d8494" : "#f2b33d", Math.max(4, 4*u)));
-    stations.forEach(st => dot(st.px, st.py - 16, "#c0392b", Math.max(4, 4*u)));
-    dot(player.x, player.y - 16, "#ff4b3a", Math.max(5, 6*u));
+    npcs.forEach(n => dot(n.px, n.py - 16, n.talked ? "#7d8494" : "#f2b33d", Math.max(4, 2.7*u)));
+    stations.forEach(st => dot(st.px, st.py - 16, "#c0392b", Math.max(4, 2.7*u)));
+    for(const [x,y] of shift.remaining())dot((x+.5)*TS,(y+.5)*TS,"#00dcb0",Math.max(6,3*u));
     const [,tx,ty]=shift.target();
     if(shift.s.job>=0||story.active()||shift.s.assignment)dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
+    dot(player.x,player.y-16,"#ff4b3a",5*u);
     // Show the actual parked / driven location, including restored saves.
     vehicles.forEach(v => {
       dot(v.px, v.py, "#55d5ed", Math.max(5, 6*u));
@@ -897,7 +913,7 @@
   }
   function toggleMap(){
     if(home.active())return;
-    if (state === "play" && !talk.who){ drawMini(); setState("map"); }
+    if (state === "play" && !talk.who){ siteView=outside()&&!shift.s.assignment&&!shift.s.storyOn;drawMini(); setState("map"); }
     else if (state === "map") setState("play");
   }
 
@@ -943,11 +959,12 @@
   async function requestWake(){ try { if ("wakeLock" in navigator && !wake){ wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => wake = null); } } catch(e){} }
 
   // ---------------------------------------------------------------- sizing
+  let wideTrip=false;
   function resize(){
     const r = $("stage").getBoundingClientRect();
     VH=Math.max(360,Math.min(720,Math.round(280*r.height/Math.max(1,r.width))));
     WORLD_VH=VH/DEPTH;
-    VW = Math.max(280, Math.min(640, Math.round(VH * r.width / Math.max(1, r.height))));
+    VW = Math.max(280, Math.min(wideTrip?960:640, Math.round(VH * r.width / Math.max(1, r.height))));
     const resolution = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
     canvas.width = Math.round(VW * resolution); canvas.height = Math.round(VH * resolution);
     ctx.setTransform(resolution, 0, 0, resolution, 0, 0);
@@ -969,6 +986,7 @@
   const DT = 1/120;
   let lastSave = performance.now();
   function loop(now){
+    dress();
     const frame = Math.min(0.05, (now - last) / 1000); last = now;
     if (state === "play"){
       acc += frame; while (acc >= DT){ step(DT); acc -= DT; }
@@ -976,13 +994,15 @@
     } else acc = 0;
     if(state==="play")stockTime+=frame;
     focus=story.camera(frame);
-    zoom+=((focus?.zoom||shift.s.zoom||1)-zoom)*(1-Math.exp(-6*frame));
+    zoom+=((focus?.zoom||shift.s.zoom||1.15)-zoom)*(1-Math.exp(-6*frame));
     const music=state==="play"&&home.road()&&!shift.s.disconnected&&!shift.s.paused&&shift.s.radio!==3;
     radio.tick(music);
     if(music&&shift.s.sing&&(singTime-=frame)<0){
       singTime=.38;
       singNote++;
     }
+    const wide=touchUI.matches&&["road","district","window","gym","diner"].includes(home.p.place);
+    if(wide!==wideTrip){wideTrip=wide;resize();}
     if(state==="play")displayTrip();
     if(state==="title"&&touchUI.matches)intro(now);
     else render(now / 1000);
@@ -1004,7 +1024,24 @@
   const story=shift.story=createStory({shift,people:npcs,playerLook,save:saveProgress,setState,toast});
   // Older saves may contain an entire edited outfit. Keep only the joke.
   delete shift.s.look;
-  playerLook.peachFuzz=!!shift.s.peachFuzz;
+  // Rotate on shift days so the outfit stays consistent across reloads.
+  const dailyLook={shoes:"#1c1d22",...playerLook};
+  let dressedDay;
+  const outfits={
+    classic:{},western:{shirt:"#202127",stripes:null,pants:"#36577e",shoes:"#633a23",western:true},
+    navy:{shirt:"#203f63",stripes:null,pants:"#b5966d",shoes:"#503624"},
+    gym:{shirt:"#688487",stripes:null,pants:"#363943",shoes:"#eff1f3",badge:false}
+  };
+  function dressed(choice,fuzz){
+    const automatic=shift.s.day%3===2?"western":"classic";
+    return {...dailyLook,western:false,peachFuzz:!!fuzz,...(outfits[choice]||outfits[automatic])};
+  }
+  function dress(){
+    if(dressedDay===shift.s.day)return;
+    dressedDay=shift.s.day;
+    Object.assign(playerLook,dressed(shift.s.outfit,shift.s.peachFuzz));
+  }
+  dress();
   const intro=createIntro(story,playerLook);
   const radio=createRadio(shift.s);
   const home=createStoneOak(shift,story,playerLook,saveProgress,radio);
@@ -1015,14 +1052,17 @@
   phone.watch=()=>{wrist=3;};
   function drawWrist(){
     const show=Math.max(0,Math.min(1,(3-wrist)*3,wrist*3));
-    ctx.save();ctx.translate(VW/2,VH+85-184*show);ctx.rotate(-.35*(1-show)-.13);
+    ctx.save();ctx.translate(VW/2,VH+115-(VH*.44+115)*show);ctx.rotate(-.35*(1-show)-.13);
     const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
-    r(-240,-30,320,72,"#e2a77c");r(-280,-36,221,90,"#de9f91");
-    for(let i=0;i<15;i++)r(-275+i*14,-36,3,90,"#fbe6d7");
-    for(let j=-53;j<49;j+=7){r(-29,j,58,7,"#82909e");r(-28,j,56,3,"#e0e3e3");}
-    r(-51,-36,102,75,"#c6ccd1");r(-46,-32,92,68,"#142330");r(-39,-11,78,31,"#b9cbc2");
-    ctx.textAlign="center";ctx.fillStyle="white";ctx.font="bold 12px monospace";ctx.fillText("CASIO A168",0,-17);
-    ctx.fillStyle="#182f2c";ctx.font="bold 22px monospace";ctx.fillText(home.clock(),0,12);ctx.restore();
+    r(-240,-51,295,104,"#e2a77c");
+    r(49,-46,155,96,"#e2a77c");r(94,-55,130,108,"#e2a77c");
+    for(let j=0;j<4;j++){r(200,-54+j*27,85-j*7,25,"#d2926d");r(200,-54+j*27,81-j*7,21,"#e2a77c");}
+    r(105,-66,61,16,"#e2a77c");r(151,-65,37,11,"#d2926d");
+    r(-540,-55,481,112,playerLook.shirt);
+    if(playerLook.stripes)for(let i=0;i<34;i++)r(-535+i*14,-55,3,112,"#fbe6d7");
+    ctx.beginPath();ctx.rect(-67,-52,134,105);ctx.clip();
+    drawA168(ctx,0,0,.61,shift.s.minutes,shift.s.day);
+    ctx.restore();
   }
   function showPhone(){
     if(state==="phone")phone.close();
@@ -1034,7 +1074,7 @@
   $("rightSignal").onclick=()=>City.signal(home.p,1);
   let stockTime=shift.s.time,zoom=1,focus=null,returnScreen="title",draft;
   const adjustZoom=delta=>{
-    shift.s.zoom=Math.max(.7,Math.min(1.8,(shift.s.zoom||1)+delta));
+    shift.s.zoom=Math.max(.7,Math.min(1.8,(shift.s.zoom||1.15)+delta));
     saveProgress();
   };
   $("in").onclick=()=>adjustZoom(.15);
@@ -1066,8 +1106,8 @@
       $("talkBtn").setAttribute("aria-label",$("talkBtn").textContent);
     }
     $("keyhint").style.display=home.road()?"none":"";
-    $("keyhint").textContent=home.p.place==="window"?"D to pull forward · Space to order":home.active()?(home.road()?"W accelerate · S brake · A/D steer · Space horn":"WASD to walk · Space to use"):
-      atTruck()?"Space to drive home · F for work":"WASD to walk · Space to talk · M map · H hide HUD";
+    $("keyhint").textContent=home.p.place==="window"?"D to pull forward · Space to interact":home.active()?(home.road()?"W accelerate · S brake · A/D steer · Space horn":"WASD to walk · Space to use"):
+      atTruck()?"Space to drive to "+City.stops[shift.s.destination??1]+" · F for work":"WASD to walk · Space to talk · M map · H hide HUD";
   }
   $("stone-oak").onclick=()=>{
     if(driving)return;
@@ -1082,25 +1122,20 @@
   $("restoreHud").onclick=()=>{cinematic=false;};
   function preview(){
     const g=$("preview").getContext("2d");
-    g.clearRect(0,0,160,86);g.save();g.imageSmoothingEnabled=false;
-    g.scale(3,3);Sprites.person(g,13,47,"down",0,draft);g.restore();
-    const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
-    for(let y=0;y<86;y+=5){
-      rect(103,y,31,4,"#8998ab");rect(106,y,24,1,"#eef3f6");
-    }
-    rect(90,19,57,46,"#788493");rect(92,20,53,42,"#d8dee1");
-    rect(95,23,47,36,"#172634");rect(98,34,41,17,"#b2c3b1");
-    g.textAlign="center";g.fillStyle="#fff";g.font="bold 6px monospace";g.fillText("CASIO A168",118,31);
-    g.fillStyle="#142a27";g.font="bold 12px monospace";g.fillText(home.clock(),118,47);
+    g.clearRect(0,0,800,430);g.save();g.imageSmoothingEnabled=false;
+    g.scale(8.7,8.7);Sprites.person(g,22,47,"down",0,draft);g.restore();
+    drawA168(g,592,215,1.78,shift.s.minutes,shift.s.day);
     $("fuzz").textContent=draft.peachFuzz?"Mustache • three hairs":"Mustache • clean shaven";
   }
   $("create").onclick=$("edit").onclick=()=>{
-    returnScreen=state;draft={...playerLook};setState("creator");preview();
+    returnScreen=state;$("outfit").value=shift.s.outfit||"auto";draft={...playerLook};setState("creator");preview();
   };
+  $("outfit").onchange=()=>{draft=dressed($("outfit").value,draft.peachFuzz);preview();};
   $("fuzz").onclick=()=>{draft.peachFuzz=!draft.peachFuzz;preview();};
   $("cancelLook").onclick=()=>setState(returnScreen);
   $("applyLook").onclick=()=>{
-    shift.s.peachFuzz=playerLook.peachFuzz=draft.peachFuzz;
+    shift.s.outfit=$("outfit").value;shift.s.peachFuzz=draft.peachFuzz;
+    dressedDay=null;dress();
     setState(returnScreen);saveProgress(true);
   };
   function work(){

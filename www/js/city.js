@@ -1,7 +1,7 @@
 // Route coordinates are game distances. The phone and cab share one trip.
 window.City = (()=>{
-  const stops=["Warehouse","Stone Oak","Blanco Road","Loop 1604","Downtown","River Walk","Whataburger"];
-  const points=[[62,42],[142,12],[72,83],[191,60],[114,146],[192,161],[225,104]];
+  const stops=["Warehouse","Stone Oak","Blanco Road","Loop 1604","Downtown","River Walk","Whataburger","In-N-Out","LA Fitness"];
+  const points=SATXMap.nodes.slice(0,stops.length);
   function traffic(p,minutes,dt){
     p.elapsed=(p.elapsed||0)+dt;
     p.follower=Math.min(p.distance-94,(p.follower??-250)+dt*(p.rush?157:189));
@@ -65,7 +65,7 @@ window.City = (()=>{
       const gap=c.d-p.distance;if(gap<1||gap>1300)continue;
       const k=92/(gap+40),[x,y]=pt(k,78);
       g.save();g.translate(x,y);g.scale(k,k);
-      rect(-38,-29,76,24,"#406282");poly("#314354",-35,-29,-23,-52,23,-52,35,-29);
+      rect(-38,-29,76,24,["#406282","#c1bcb0","#842d30","#414447"][p.cars.indexOf(c)%4]);poly("#314354",-35,-29,-23,-52,23,-52,35,-29);
       rect(-25,-46,50,15,"#96b4be");rect(-11,-18,22,9,"#e2dfd2");
       for(const j of [-36,23]){rect(j,-10,13,11,"#1c242a");rect(j,-25,13,7,c.speed<100?"#ff6148":"#a52923");}
       g.restore();

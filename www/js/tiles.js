@@ -173,6 +173,11 @@ window.Tiles = (() => {
     if (floorCache.has(key)) return floorCache.get(key);
     const img = canvas(TS, TS, (g, R) => {
       const seed = v * 977 + joint;
+      if(c==="lot"){
+        R(0,0,TS,TS,["#626970","#60676e","#60666c","#61676e"][v]);
+        for(let i=0;i<38;i++)R(Math.floor(hash(seed+i)*31),Math.floor(hash(seed+i+80)*31),2,1,i%2?"#697077":"#565e65");
+        return;
+      }
       if (c === "~"){              // parking lot
         R(0, 0, TS, TS, "#2e3035");
         for (let i = 0; i < 10; i++) R(Math.floor(hash(seed + i) * 31), Math.floor(hash(seed + i + 50) * 31), 1, 1, "#383b41");

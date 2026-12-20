@@ -97,30 +97,60 @@ window.createStory=({shift,people,playerLook,save,setState,toast})=>{
     g.save();g.translate(ride?.x??111*32+offset,ride?.y??97*32);
     if(ride?.left)g.scale(-1,1);
     const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
-    r(-87,-8,179,12,"#121b283d");r(-64,-33,130,9,"#262a30");
+    const metallic=(a,b,colors)=>{
+      const fill=g.createLinearGradient(0,a,0,b);
+      colors.forEach((c,i)=>fill.addColorStop(i/(colors.length-1),c));return fill;
+    };
+    const shape=(c,...points)=>{
+      g.fillStyle=c;g.beginPath();g.moveTo(points[0],points[1]);
+      for(let i=2;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+      g.closePath();g.fill();
+    };
+    const circle=(x,y,radius,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,radius,0,7);g.fill();};
+    const steel=metallic(-69,-37,["#dce2e6","#939fa8","#758089","#9ba4aa","#525b66","#313c43"]);
+    const glass=metallic(-91,-67,["#172736","#456176","#223742"]);
+    const shadow=g.createRadialGradient(0,0,4,0,0,93);
+    shadow.addColorStop(0,"#08121ad9");shadow.addColorStop(1,"#09152300");
+    g.save();g.scale(1.2,.13);circle(0,0,94,shadow);g.restore();
+    r(-79,-37,157,8,"#1c222a");r(-45,-31,90,5,"#38414a");
     for(const x of [-57,55]){
-      r(x-6,-44,12,27,"#cb6332");
-      g.save();g.translate(x,-17);g.rotate((ride?.distance??offset)/18);
-      for(const [radius,c] of [[21,"#171b20"],[13,"#343b42"],[9,"#aeb6bb"],[4,"#222931"]]){
-        g.fillStyle=c;g.beginPath();g.arc(0,0,radius,0,7);g.fill();
+      r(x-6,-44,12,27,"#b46338");
+      for(let j=0;j<5;j++)r(x-6,-32+j*3,12,1,"#292e33");
+      g.save();g.translate(x,-17);g.rotate((ride?.distance??offset)/21);
+      circle(0,0,21,"#10161c");circle(0,0,18,"#20242b");circle(0,0,15,"#11151a");
+      circle(0,0,12,"#88959b");circle(0,0,11,"#182329");
+      for(let i=0;i<24;i++){
+        g.rotate(Math.PI/12);r(-2,-22,4,3,"#272e35");
+        if(i%4===0){shape("#a9b3b9",-3,-11,2,-11,1,-3,-2,-3);circle(0,-6,1,"#404851");}
       }
-      for(let i=0;i<12;i++){g.rotate(Math.PI/6);r(-3,-22,6,4,"#292d33");}
-      g.restore();
+      circle(0,0,4,"#414a51");circle(0,0,2,"#acb4bb");g.restore();
     }
-    r(-88,-68,175,29,"#444b52");r(-86,-67,171,20,"#858e96");
-    r(-83,-66,166,3,"#c4cbd0");r(-29,-94,72,34,"#9ba4aa");
-    r(-25,-90,64,22,"#203645");r(1,-90,4,25,"#737e89");
-    for(let i=0;i<9;i++)r(42+i*2,-91+i*3,4,25-i*2,"#8b969d");
-    r(-28,-96,68,4,"#d3d6d8");r(43,-68,40,4,"#c7cdd0");
-    r(-87,-63,7,13,"#ff5448");r(75,-63,11,8,"#fff3b1");r(82,-54,7,12,"#202833");
-    r(78,-42,13,5,"#b4bdc5");r(-27,-41,58,4,"#171d24");
-    r(-23,-60,9,3,"#323c42");r(8,-60,9,3,"#323c42");
-    g.font="bold 8px monospace";g.textAlign="center";g.fillStyle="#152333";g.save();
+    // Double cab, flared fenders and short bed.
+    shape(steel,-89,-67,56,-67,81,-64,89,-57,89,-40,79,-38,69,-51,44,-51,34,-38,-36,-38,-46,-50,-69,-50,-79,-39,-88,-40);
+    shape(metallic(-97,-65,["#f0f3f4","#919ca5","#626e79"]),-32,-66,-30,-93,-25,-97,28,-97,39,-94,59,-65);
+    shape(glass,-27,-69,-26,-91,-2,-91,-2,-69);
+    shape(glass,3,-69,3,-91,29,-91,38,-87,50,-69);
+    r(-31,-70,84,2,"#202832");r(-1,-92,4,23,"#161e27");
+    r(-89,-69,56,3,"#29353d");r(-87,-65,53,1,"#f5fcff");
+    r(-33,-69,2,26,"#414d54");r(0,-67,1,24,"#58636a");r(39,-68,1,20,"#505c65");
+    r(-87,-63,7,14,"#d53332");r(-86,-56,5,3,"#f2e4ce");r(-91,-45,12,5,"#94a0a7");
+    shape("#23313b",70,-63,87,-60,88,-53,76,-54);
+    r(76,-61,10,4,"#fff9cc");r(75,-61,2,5,"#ff9732");
+    r(82,-54,7,12,"#202833");r(78,-43,13,5,"#a5b1b8");circle(84,-46,2,"#e7e2bd");
+    for(const x of [-57,55]){
+      g.lineWidth=5;g.strokeStyle="#283039";g.beginPath();g.arc(x,-22,24,Math.PI*1.08,Math.PI*1.92);g.stroke();
+      g.lineWidth=1;g.strokeStyle="#bbc5cc";g.beginPath();g.arc(x,-22,27,Math.PI*1.18,Math.PI*1.82);g.stroke();
+    }
+    r(-33,-39,65,4,"#1b2228");r(-31,-39,61,1,"#b5c0c4");
+    for(const x of [-26,7]){r(x,-62,9,3,"#263139");r(x,-62,8,1,"#d4dadd");}
+    r(37,-74,9,7,"#1d2932");r(38,-74,8,3,"#b8c2ca");
+    g.font="bold 5px monospace";g.textAlign="center";g.fillStyle="#1e2b33";g.save();
     if(ride?.left)g.scale(-1,1);
-    g.fillText("TACOMA",ride?.left?-8:8,-48);g.restore();
+    g.fillText("TACOMA",ride?.left?-18:18,-47);g.restore();
     if(shot===0||ride?.moving){
       g.save();g.beginPath();g.rect(6,-90,32,22);g.clip();Sprites.person(g,21,-45,"right",0,playerLook);g.restore();
     }
+    for(const x of [-25,5])shape("#cdeaf42e",x,-90,x+13,-90,x+21,-70,x+13,-70);
     if(ride?.lights){
       g.fillStyle="#ffefab44";g.beginPath();g.moveTo(84,-59);g.lineTo(249,-40);g.lineTo(249,11);g.lineTo(84,-53);g.fill();
       r(78,-64,10,9,"#fffad5");

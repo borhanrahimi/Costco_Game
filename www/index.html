@@ -61,7 +61,7 @@
         <button class="btn" id="startBtn">Clock in</button>
         <button class="btn secondary" id="stone-oak">Stone Oak • Home</button>
         <button class="btn secondary" id="july">Christmas in July</button>
-        <button class="hudbtn" id="create">Preston’s watch & mustache</button>
+        <button class="hudbtn" id="create">Wardrobe &amp; watch</button>
       </div>
     </div>
 
@@ -78,7 +78,7 @@
       </section>
     </div>
     <div class="overlay" id="record" hidden>
-      <div class="card"><pre id="checklist"></pre><div class="row"><button id="toggleStory" class="hudbtn">July story</button><button id="edit" class="hudbtn">Preston</button></div>
+      <div class="card"><pre id="checklist"></pre><div class="row"><button id="toggleStory" class="hudbtn">July story</button><button id="edit" class="hudbtn">Wardrobe</button></div>
         <div class="row"><button id="out" class="hudbtn">− Zoom</button><button id="in" class="hudbtn">+ Zoom</button></div>
         <div class="row"><button id="weather" class="hudbtn">Weather</button><button id="hideHud" class="hudbtn">Hide HUD</button></div>
         <div class="row"><button id="station" class="hudbtn"></button><label id="musicLabel" for="musicFiles" class="hudbtn"></label><input type="file" id="musicFiles" accept="audio/*" multiple hidden></div>
@@ -88,17 +88,25 @@
     <div id="cinema" hidden><div class="sceneText"><strong id="sceneName"></strong><p id="caption"></p><button id="nextScene" class="hudbtn">Continue ▸</button></div></div>
     <div class="overlay" id="creator" hidden><div class="card">
       <div class="eyebrow">Preston • Casio A168</div>
-      <canvas id="preview" width="160" height="86"></canvas>
-      <p>A gift from Borhan. The mustache took longer.</p>
+      <canvas id="preview" width="800" height="430" aria-label="Preston wearing his Casio A168"></canvas>
+      <label class="outfitChoice">Outfit
+        <select id="outfit">
+          <option value="auto">Automatic rotation</option>
+          <option value="classic">Pink stripes · trousers</option>
+          <option value="western">Black shirt · jeans &amp; boots</option>
+          <option value="navy">Navy polo · khakis</option>
+          <option value="gym">Gym tee · joggers</option>
+        </select>
+      </label>
       <button id="fuzz" class="hudbtn"></button>
       <div class="row"><button id="cancelLook" class="hudbtn">Cancel</button><button id="applyLook" class="btn">Save</button></div>
     </div></div>
     <div class="overlay" id="mapScreen" hidden>
       <div class="mapwrap">
-        <div class="eyebrow">Warehouse map</div>
+        <div class="mapTabs"><button id="indoors">Warehouse</button><button id="site">Parking lot</button></div>
         <canvas id="mini"></canvas>
         <div class="legend">
-          <span><i style="background:#ff4b3a"></i>Preston</span><span><i style="background:#ffd131"></i>Task</span>
+          <span><i style="background:#00dcb0"></i><b id="cartLegend">Carts</b></span><span><i style="background:#ff4b3a"></i>Preston</span><span><i style="background:#ffd131"></i>Task</span>
         </div>
         <button class="btn" id="closeMap">Back to work</button>
       </div>
@@ -149,13 +157,17 @@
   <script src="js/floor.js"></script>
   <script src="js/story.js"></script>
   <script src="js/radio.js"></script>
+  <script src="js/navigation.js"></script>
   <script src="js/city.js"></script>
   <script src="js/district.js"></script>
   <script src="js/cockpit.js"></script>
+  <script src="js/venues.js"></script>
   <script src="js/stone-oak.js"></script>
   <script src="js/departments.js"></script>
   <script src="js/phone.js"></script>
   <script src="js/intro.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/a168.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

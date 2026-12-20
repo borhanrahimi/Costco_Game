@@ -12,8 +12,10 @@ window.Sprites = (() => {
   const cache = new Map();
 
   function build(dir, frame, L){
-    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const detail=L.casio?4:1;
+    const c = document.createElement("canvas"); c.width = W*detail; c.height = H*detail;
     const g = c.getContext("2d");
+    g.scale(detail,detail);
     const flip = dir === "left", side = dir === "left" || dir === "right";
     const r = (x, y, w, h, col) => { if (!col) return; g.fillStyle = col; g.fillRect(flip ? W - x - w : x, y, w, h); };
 
@@ -282,12 +284,52 @@ window.Sprites = (() => {
       if(L.speaking){r(side?15:10,14,4,3,"#642f29");r(side?16:11,16,2,1,"#ed8279");}
     }
     if(L.blush&&dir==="down"){r(6,13,3,2,"#de7971");r(15,13,3,2,"#de7971");}
-    if(L.casio){
+    if(L.casio&&dir!=="up"&&!L.angryFace){
+      // Thin stepped rims leave the eyes visible behind the lenses.
+      for(const x of side?[16]:[8.5,15.5]){
+        r(x-2.5,9,5,4,skin);
+        r(x-1.75,8,3.5,.75,hairD);
+        r(x-1.5,8.75,3,.5,outline);r(x-1.5,12.75,3,.5,outline);
+        for(const sign of [-1,1]){
+          r(x+sign*2.25-.25,9.75,.5,2.5,outline);
+          for(const y of [9.25,12.25])r(x+sign*1.75-.25,y,.5,.5,outline);
+        }
+        r(x-1.75,10,3.5,1.75,"#fff5e9");
+        const pupil=x+(side?.5:x<10?.25:-.25);
+        r(pupil-1,9.75,2,2.25,"#71432b");r(pupil-.75,10,1.5,1.75,"#211a19");
+        r(pupil-.5,10,.5,.5,"#fff");r(x-1.5,9.5,.75,.5,"#fff");
+        if(L.blink){r(x-1.75,9.5,3.5,2.75,skin);r(x-1.5,11,3,.5,hairD);}
+      }
+      if(!side){
+        r(11,10,2,1,skin);r(11,10.25,2,.5,outline);
+        r(11.5,11,.5,1.5,skinL);
+        if(!L.speaking){
+          r(9,14,6,2,skin);r(10,15.25,4,.5,"#8c4c3e");
+          for(const x of [9.5,14])r(x,14.75,.5,.5,"#8c4c3e");
+          r(10.75,15.75,2.5,.25,"#d2897b");
+        }
+      }
+    }
+    if(L.western){
+      r(side?8:5,32,side?9:14,1,"#512c1a");
+      if(dir!=="up")r(side?15:11,31.5,2,2,"#d7af61");
+      for(const [x,lift] of side?[[10+sw,0],[11-sw,0]]:[[7,sw>0?1:0],[13,sw<0?1:0]]){
+        r(x,34,1,6,"#567ca5");r(x,39-lift,5,1,"#7792ab");
+        r(x,40-lift,5,4,"#784428");r(x+1,40-lift,1,3,"#bd8051");
+        r(x-1,43-lift,side?9:7,2,"#99582e");r(x-1,44-lift,side?9:7,1,"#35251c");
+        r(x,45-lift,3,1,"#241a19");
+      }
+    }
+    if(L.pushingCarts&&side){
+      r(10,21,6,8,shirt);r(12,23,9,4,shirt);
+      r(12,26,9,1,shirtD);r(13,24,7,.5,shirtL);
+      r(20,23,4,4,skin);r(19,23,2,4,"#9ba6b2");r(19,24,2,2,"#303b47");
+    }else if(L.casio){
       const x=side?11+sw*2:dir==="up"?2:19, y=side?29:dir==="up"?29+sw:29-sw;
       r(x-1,y,5,2,"#818a94");r(x,y-1,3,3,"#e1e4e5");r(x,y,3,1,"#334247");
     }
     if(L.peachFuzz&&dir!=="up"){
-      for(const x of side?[16,18]:[10,12,13])r(x,14,1,1,"rgba(83,48,28,.29)");
+      for(const x of side?[16,18]:[10,12,13])r(x,14,.5,.75,"rgba(83,48,28,.42)");
     }
     return c;
   }
@@ -301,7 +343,7 @@ window.Sprites = (() => {
     if(L.floorLight){
       g.save();g.translate(fx,fy);g.scale(sx,sy);
       g.globalAlpha*=.13;
-      g.save();g.transform(1,0,0,-.38,0,0);g.drawImage(img,-12,-46);g.restore();
+      g.save();g.transform(1,0,0,-.38,0,0);g.drawImage(img,-12,-46,W,H);g.restore();
       g.globalAlpha*=1.8;g.fillStyle="#102034";
       g.beginPath();g.ellipse(L.floorLight*6,3,12,4,L.floorLight*.3,0,7);g.fill();g.restore();
     }

@@ -272,13 +272,31 @@ saved.clear();
 new vm.Script(fs.readFileSync(path.join(www,'js/game.js'),'utf8')).runInContext(sandbox);
 element('startBtn').onclick();
 const sim=Game.debug, shift=sim.shift;
+assert.equal(shift.s.cash,10000);
+const legacy=sandbox.createShift({saved:{cash:37},people:[]}).s;
+assert.equal(legacy.cash,10037);
+const restored=sandbox.createShift({saved:JSON.parse(JSON.stringify(legacy)),people:[]}).s;
+assert.equal(restored.cash,10037);
+assert.equal(restored.ledger.filter(([n])=>n==="Opening deposit").length,1);
 const jobAt=(x,y,expected)=>{
   assert(reached.has(x+','+y),'Blocked shift stop '+x+','+y);
   sim.teleport(x,y);element('work').onclick();assert.equal(shift.s.job,expected);
 };
 sim.render(0);
-jobAt(105,95,1);
+jobAt(114,91,0);
+const locations=shift.remaining();
+assert.equal(locations.length,10);
+for(const [i,[x,y]] of locations.entries()){
+  jobAt(x,y,i===9?1:0);
+  assert.equal(shift.cartCount(),i+1);
+  assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.collected.length,i+1);
+  assert.equal(shift.remaining().length,9-i);
+  if(i===0)jobAt(x,y,0);
+  sim.render(.4);
+}
+element("mapBtn").onclick();element("site").onclick();element("indoors").onclick();element("closeMap").onclick();
 jobAt(114,91,2);
+assert.equal(shift.cartCount(),0);
 for(const [name,expected] of [['Borhan',3],['Carlos',5]]){
   const n=sim.people.find(n=>n.name===name);
   sim.teleport(98,Math.floor(n.py/32));sim.talk();
@@ -297,7 +315,7 @@ for(const [y,expected] of [[76,6],[63,7],[76,8],[63,9],[72,10]]){
 }
 sim.talk();assert(!sim.driving);
 jobAt(110,36,-1);assert(shift.s.cash>0&&shift.s.day===2);
-element('work').onclick();assert.equal(shift.s.job,0);
+element('work').onclick();assert.equal(shift.s.job,0);assert.equal(shift.remaining().length,10);
 assert(sim.blocked(111*32,96*32,sim.player),'Parked Tacoma should block walking through the truck');
 element('toast').hidden=true;
 let peak=0;
@@ -308,7 +326,11 @@ assert(peak>4,'Rush should grow checkout line');
 assert(element('toast').hidden,'Unexpected announcement during two minutes of shopping traffic');
 // July side story uses its own checkpoints and keeps the regular shift intact.
 element('badge').onclick();element('edit').onclick();
+element('outfit').value='western';element('outfit').onchange();
 element('fuzz').onclick();element('applyLook').onclick();
+assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.outfit,"western");
+element('edit').onclick();element('outfit').value='gym';element('outfit').onchange();element('cancelLook').onclick();
+assert.equal(shift.s.outfit,'western');
 assert(shift.s.peachFuzz&&Game.player.look.casio);
 element('toggleStory').onclick();
 assert(sim.story.active());assert(!element('cinema').hidden);
@@ -398,7 +420,7 @@ for(let i=0;i<jobs.list.length;i++){
     pickup.step(.02);pickup.render(.3);
     if(!career.s.assignment)break;
     element("work").onclick();
-    if(i<5){
+    if(i<5||i>=9||i===5&&k%2===0){
       assert.equal(phone.page,"Station");
       const [,opts,correct]=jobs.question();
       if(k===0)assert.equal(jobs.answer((correct+1)%opts.length),"Check again");
@@ -421,6 +443,40 @@ for(let dest=2;dest<=6;dest++){
 }
 home.p.x=295;pickup.talk();assert.equal(phone.page,"Drive-through");tap("Fries");
 assert.equal(home.p.bag,"Fries");
+for(let a=0;a<9;a++)for(let b=0;b<9;b++){
+  const trip=sandbox.SATXMap.route(a,b);
+  assert(Number.isFinite(trip.total));
+  assert.equal(trip.steps.at(-1)?.b??a,b);
+}
+phone.open("GPS");tap("In-N-Out");phone.close();home.drive(false);
+assert.equal(home.p.dest,7);
+home.p.distance=3599;home.p.speed=65;pickup.step(.03);pickup.render(1);
+assert.equal(home.p.place,"window");
+home.p.x=298;pickup.talk();
+const balance=career.s.cash;
+tap("Double-Double");
+assert.equal(career.s.cash,balance-6);
+assert.equal(home.p.bag,"Double-Double");
+assert.equal(career.s.ledger[0][0],"In-N-Out • Double-Double");
+for(const friend of ["Borhan","Omar","Carlos"])assert.equal(career.s.friends[friend],5);
+function arriveAt(id){
+  home.navigate(id);home.drive(false);
+  home.p.distance=3599;home.p.speed=65;pickup.step(.03);pickup.render(1);
+}
+phone.open("Messages");tap("Best friends");tap("Usual after work?");phone.close();assert(career.s.meetForBurgers);
+arriveAt(7);pickup.talk();assert.equal(home.p.place,"diner");pickup.render(1);
+function useAt(x,y){Object.assign(home.p,{x,y});pickup.talk();}
+useAt(221,151);const cashBefore=career.s.cash;tap("Preston’s usual");
+assert.equal(career.s.cash,cashBefore-19);assert(home.p.ticket);
+useAt(395,151);assert.equal(home.p.bag,"Preston’s usual");
+career.s.energy=34;useAt(121,240);assert.equal(career.s.energy,89);assert(!home.p.bag);assert(home.p.shared);
+useAt(305,295);assert(home.road());assert(!career.s.meetForBurgers);
+arriveAt(8);assert.equal(home.p.place,"gym");pickup.render(1);
+useAt(489,151);assert.equal(career.s.gym.stage,0);
+for(const x of [121,305,489])useAt(x,151);
+assert.equal(career.s.gym.sessions,1);assert.equal(career.s.gym.minutes,40);
+assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.gym.sessions,1);
+useAt(305,295);assert(home.road());
 career.s.manualPark=true;home.navigate(1);home.drive(true);
 home.p.distance=3599;home.p.speed=65;pickup.step(.03);
 assert(home.p.parking);pickup.talk();pickup.step(.02);assert.equal(home.p.place,"yard");

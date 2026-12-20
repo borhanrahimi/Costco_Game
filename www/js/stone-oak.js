@@ -17,12 +17,15 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     Object.assign(p,{place,x,y,speed:0,dir:"down"});
     Input.reset();save();
   }
+  const venues=createVenues(p,s,save,()=>drive(true),shift.buddies);
+  venues.order=()=>api.order();
   function navigate(dest){
     s.destination=dest;
     if(road()){p.dest=dest;p.toHome=dest===1;p.parking=false;}
     save();
   }
   function drive(toHome){
+    if(p.place==="diner"&&p.shared){s.meetForBurgers=false;delete p.shared;}
     p.origin=p.place==="store"?0:inside()||p.place==="yard"?1:p.dest;
     p.dest=s.destination??(toHome?1:0);
     Object.assign(p,{toHome:p.dest===1,distance:0,turn:0,reverse:false,signal:0,elapsed:0,follower:-250,cars:null,parking:false});
@@ -34,7 +37,8 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     p.parking=false;p.reverse=false;
     if(p.dest===1)enter("yard",163,283);
     else if(p.dest===0)enter("store",0,0);
-    else if(p.dest===6){p.bag=null;enter("window",116,267);}
+    else if(p.dest===8)enter("gym",305,188);
+    else if(p.dest===6||p.dest===7){p.bag=null;p.ate=false;enter("window",116,267);}
     else enter("district",290,262);
   }
   function gear(){
@@ -52,6 +56,10 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
       if(p.parking)return "Center in bay · brake · Space to park";
       return name+" • "+Math.floor(p.distance/36)+"% • "+(p.waiting?"Traffic stop":p.works?"Road work":p.rush?"Rush hour":"↑ drive · ↓ brake");
     }
+    if(venues.active()){
+      const [label,use]=venues.action();return (use?"Space • ":"")+label;
+    }
+    if(p.place==="window"&&p.dest===7&&!p.bag&&p.x<260)return "Space • Go inside or drive right";
     if(p.place==="window")return p.bag?"Drive right to leave • "+p.bag:Math.abs(p.x-298)<38?"Space • Order at the window":"Hold → to pull up to the window";
     if(p.place==="district"){
       return City.stops[p.dest]+" • Space by "+(p.dest===5?"River Walk sign":"truck")+" to leave";
@@ -64,10 +72,12 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
       return "Stone Oak • Home";
     }
     if(near(331,189))return "Space • Go inside";
-    if(near(158,276,85))return "Space • Drive to work";
+    if(near(158,276,85))return "Space • Drive to "+City.stops[s.destination??0];
     return "← Tacoma   •   Front door ↑";
   }
   function use(){
+    if(venues.active()){venues.action()[1]?.();return;}
+    if(p.place==="window"&&p.dest===7&&!p.bag&&p.x<260){enter("diner",305,218);return;}
     if(p.place==="window"){
       if(Math.abs(p.x-298)<38&&!p.bag)api.order();
       else if(p.bag)drive(true);
@@ -122,9 +132,9 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     moving=Math.hypot(dx,dy)>.15;
     if(!moving)return;
     p.dir=Math.abs(dx)>Math.abs(dy)?dx>0?"right":"left":dy>0?"down":"up";
-    const obstacles=p.place==="district"?(p.dest===5?[]:[[65,207,186,60]]):inside()?furniture:yard;
+    const obstacles=venues.active()?(p.place==="gym"?[]:venues.tables):p.place==="district"?(p.dest===5?[]:[[65,207,186,60]]):inside()?furniture:yard;
     const clear=(x,y)=>!obstacles.some(([a,b,w,h])=>x>a-6&&x<a+w+6&&y>b-3&&y<b+h+6);
-    const x=clamp(p.x+dx/d*dt*127,35,573),y=clamp(p.y+dy/d*dt*127,inside()?84:p.place==="district"?(p.dest===5?225:187):173,307);
+    const x=clamp(p.x+dx/d*dt*127,35,573),y=clamp(p.y+dy/d*dt*127,venues.active()?137:inside()?84:p.place==="district"?(p.dest===5?225:187):173,307);
     if(clear(x,p.y))p.x=x;
     if(clear(p.x,y))p.y=y;
     gait+=dt*12;
@@ -160,10 +170,10 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     if(road()&&p.reverse)return City.reverse(g,w,h,p);
     if(road()){
       p.sunset=Math.max(0,1-Math.abs(hour()-18.5)/1.8);
-      return drawTacomaCab(g,w,h,t,p,clock(),dark(),rain(),sky,s.disconnected?"BT disconnected":s.paused?"Paused":radio.title());
+      return drawTacomaCab(g,w,h,t,p,clock(),dark(),rain(),sky,s.disconnected?"BT disconnected":s.paused?"Paused":radio.title(),look);
     }
-    const scale=Math.max(h/340,w/610);
-    const center=road()?305:clamp(p.x,w/scale/2,610-w/scale/2);
+    const scale=venues.active()?Math.min(h/340,w/340):Math.max(h/340,w/610);
+    const center=w/scale>=610?305:clamp(p.x,w/scale/2,610-w/scale/2);
     g.save();g.translate(w/2-center*scale,(h-340*scale)/2);g.scale(scale,scale);
     const r=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b);};
     const text=(v,x,y,c="#fff")=>{g.font="bold 10px monospace";g.fillStyle=c;g.textAlign="center";g.fillText(v,x,y);};
@@ -176,14 +186,15 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
       r(x-22,y-91,43,45,"#41734c");r(x-16,y-94,26,16,"#70984f");
     };
     const ride=(x,y,moving,left=false)=>{
-      const opts={x,y,moving,left,distance:moving?p.distance:0,lights:moving&&(dark()>.2||rain()>1),brake:moving&&brake};
+      const opts={x,y,moving,left,distance:p.place==="window"?p.x:moving?p.distance:0,lights:moving&&(dark()>.2||rain()>1),brake:moving&&brake};
       if(rain()>1){
         g.save();g.globalAlpha=.16;g.translate(0,y);g.scale(1,-.38);
         story.truck(g,t,{...opts,y:0});g.restore();
       }
       story.truck(g,t,opts);
     };
-    if(p.place==="district"||p.place==="window")drawDistrict(g,p,t,ride,text,r,tree);
+    if(venues.active())venues.draw(g,t,r,text,h/scale);
+    else if(p.place==="district"||p.place==="window")drawDistrict(g,p,t,ride,text,r,tree);
     else if(inside()){
       r(0,0,610,340,"#764e3b");
       for(let y=80;y<330;y+=13)for(let x=-(y%3)*31;x<610;x+=96)r(x,y,95,12,y%2?"#b77c51":"#c78e60");
@@ -229,7 +240,7 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
       ride(158,267,false,true);
     }
     if(p.place!=="window")Sprites.person(g,p.x,p.y,p.dir,moving?Math.floor(gait)%4:0,look);
-    g.restore();sky(g,w,h,t,!inside());
+    g.restore();sky(g,w,h,t,!inside()&&!venues.active());
   }
   const api={gear,navigate,p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather};
   return api;

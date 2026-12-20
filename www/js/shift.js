@@ -4,9 +4,26 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   const touch=matchMedia("(pointer: coarse)").matches;
   const s={day:1,job:0,time:0,cash:0,xp:0,energy:100,battery:100,forks:false,
     crashes:0,friends:{},found:false,spill:Math.floor(Math.random()*3),...saved};
+  // Apply the opening deposit once, preserving the net of earlier purchases and pay.
+  if(!s.openingDeposit){
+    s.cash+=10000;
+    s.openingDeposit=true;
+    s.ledger??=[];
+    s.ledger.push(["Opening deposit",10000]);
+  }
+  const closeFriends=["Borhan","Omar","Carlos"];
+  for(const name of closeFriends)s.friends[name]=5;
+  const carts=[[105,95],[96,92],[84,92],[72,98],[59,98],[46,92],[32,98],[112,98],[126,98],[130,90]];
+  // Previously a single pickup advanced the save to the return step.
+  if(s.job===1&&!s.collected){s.job=0;s.collected=[0];}
+  s.collected??=[];
+  const remaining=()=>s.job===0?carts.filter((_,i)=>!s.collected.includes(i)):[];
+  const cartCount=()=>!s.storyOn&&!s.assignment&&!driving()&&(s.job===0||s.job===1)?s.collected.length:0;
+  const distance=([x,y])=>Math.hypot(player.x/32-x-.5,player.y/32-y-.8);
+  const closest=()=>remaining().sort((a,b)=>distance(a)-distance(b))[0];
   const spills=[[96,54],[95,62],[94,70]];
   const jobs=[
-    ["Return a parking lot cart",105,95],["Push it to the corral",114,91],
+    ["Collect 10 carts",105,95],["Return 10 carts",114,91],
     ["Talk to Borhan",99,39,"Borhan"],["Mop the spill",...spills[s.spill]],
     ["Talk to Carlos",99,41,"Carlos"],["Lift the water pallet",111,76],
     ["Stock the water shelf",110,63],["Lift the second pallet",111,76],
@@ -20,6 +37,7 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   function target(){
     if(s.storyOn&&api.story?.active())return api.story.target();
     if(s.assignment&&api.jobs)return api.jobs.target();
+    if(s.job===0)return ["Collect carts "+s.collected.length+"/10",...closest()];
     if(s.job<0)return ["Clock in",player.x/32,player.y/32];
     if(vehicleJob()&&!driving())return ["Board forklift",lift.px/32-.5,lift.py/32-.8,"Lift"];
     const job=jobs[s.job], n=people.find(p=>p.name===job[3]);
@@ -45,7 +63,7 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
     if(s.job<0){
       s.spill=(s.spill+1)%3;
       jobs[3]=["Mop the spill",...spills[s.spill]];
-      s.job=0;toast("Shift "+s.day+" • Start in the parking lot");save();return;
+      s.collected=[];s.job=0;toast("Shift "+s.day+" • Start in the parking lot");save();return;
     }
     if(!s.found&&near(40,83)){
       s.found=true;s.cash+=15;s.ledger??=[];s.ledger.unshift(["Golden pear",15]);toast("Golden pear! Mama King • Finally, a vegetable. +$15");save();return;
@@ -60,6 +78,12 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
         s.forks=!loaded();advance();return;
       }
       s.forks=!s.forks;toast(s.forks?"Forks raised":"Forks lowered");return;
+    }
+    if(s.job===0&&near(x,y)){
+      s.collected.push(carts.indexOf(closest()));
+      if(s.collected.length===carts.length)advance();
+      else {Sound.beep(480+s.collected.length*30,.08);save();}
+      return;
     }
     if(!person&&near(x,y))advance();
     else toast((person?(touch?"TALK • ":"Space / TALK • "):"Follow the gold marker • ")+label);
@@ -102,18 +126,21 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
     $("work").textContent=s.storyOn||s.assignment?"WORK":s.job<0?"START":driving()?"LIFT":"WORK";
     const g=$("radar").getContext("2d");
     g.drawImage($("baseMap"),0,0,136,102);
+    g.fillStyle="#16f6ce";
+    if(!s.storyOn&&!s.assignment)for(const [a,b] of remaining())g.fillRect(a-2,b-2,4,4);
     for(const [a,b,c] of [[lift.px/32,lift.py/32,"#51ddff"],[x,y,"#ffd131"],[player.x/32,player.y/32,"#ff5345"]]){
       g.fillStyle="#101925";g.fillRect(a-4,b-4,8,8);g.fillStyle=c;g.fillRect(a-3,b-3,6,6);
     }
   }
   function card(){
     return ["PRESTON   /   #0693   /   "+rank(),s.xp+" XP   •   $"+s.cash+"   •   Energy "+Math.ceil(s.energy)+"%",
-      "Kit   "+(s.job===1?"Shopping cart":s.job===3?"Mop":loaded()?"Water pallet":"Warehouse keys")+(s.found?" + golden pear":""),
+      "Kit   "+(cartCount()?cartCount()+"/10 carts":s.job===3?"Mop":loaded()?"Water pallet":"Warehouse keys")+(s.found?" + golden pear":""),
       "Forklift "+Math.ceil(s.battery)+"%  •  Charge at (111,72)",
-      "Friends   "+(Object.entries(s.friends).map(([n,b])=>n+" "+b+"/5").join(" · ")||"Talk to coworkers"),
+      "Best friends   "+closeFriends.join(" · "),
+      "Coworkers   "+(Object.entries(s.friends).filter(([name])=>!closeFriends.includes(name)).map(([n,b])=>n+" "+b+"/5").join(" · ")||"Talk to coworkers"),
       "Carlos rivalry   "+s.crashes+" bumps",
       "",...jobs.map(([name],i)=>(i<s.job||s.job<0?"✓ ":i===s.job?"▶ ":"  ")+name)].join("\n");
   }
-  const api={s,target,tick,greet,extra,work,crash,card,rush,loaded,near};
+  const api={s,buddies:closeFriends.map(name=>people.find(n=>n.name===name)),remaining,cartCount,target,tick,greet,extra,work,crash,card,rush,loaded,near};
   return api;
 };

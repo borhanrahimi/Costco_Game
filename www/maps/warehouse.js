@@ -225,7 +225,7 @@
     if(oriented[y][x]==="W") oriented[y][x]="w";
   }
   layout.tiles = oriented.map(row => row.join(""));
-  layout.start = {x:116,y:86,facing:"up"};
+  layout.start = {x:116,y:86,facing:"down"};
   layout.props = layout.props.filter(p => !["cornerDoor","cornerWall","cornerEntrance","cornerExit","stoneColumn","cartCorral"].includes(p.type)).map(p => {
     const size=Tiles.PROPS[p.type];
     return {...p,x:p.type==="membershipCounter"?114:p.y+westExtension,y:width-p.x-size.w,rotation:-90};
