@@ -690,12 +690,92 @@
 
   );
   layout.floorLines=layout.floorLines.filter(line=>line.x>=120);
-  // South lot with a clear pedestrian lane along the cart return.
-  for(let i=0;i<12;i++)layout.tiles.push("X".repeat(oriented[0].length));
-  for(let i=0;i<33;i++){
-    const x=2+4*i;
-    if(i%5!==0 && (x<102||x>117))layout.props.push({type:i%2?"blueCar":"redCar",x,y:94});
-    layout.floorLines.push({x:x-1,y:94,length:3.8});
+  // Sonterra Park: retain the original indoor coordinates and expand east
+  // and south. Each marked stall drives the floor paint and the site map.
+  // Layout follows a typical Costco lot: long back-to-back rows of 9-ft
+  // stalls (3 tiles), 24-ft drive aisles (6 tiles), landscaped end islands
+  // with oaks and light poles, a fire lane along the storefront, accessible
+  // stalls nearest the doors and Costco Gasoline in the northeast corner.
+  const lot=layout.lot={width:192,depth:114,stalls:[],islands:[],crosswalks:[],arrows:[],
+    gas:{x:146,y:3,w:42,h:16},tacoma:{x:108,y:93}};
+  layout.tiles=layout.tiles.map(row=>row.padEnd(lot.width,"X"));
+  while(layout.tiles.length<lot.depth)layout.tiles.push("X".repeat(lot.width));
+  const models=[["sedan","#426791"],["suv","#a7afb6"],["sedan","#e4e2db"],["pickup","#ab3a38"],["sedan","#424d5c"],
+    ["suv","#e4e2db"],["sedan","#7d1f24"],["suv","#2b3036"],["sedan","#c9ccc8"],["pickup","#e8e6df"],["suv","#5d6c4e"]];
+  const carType=(model,paint,dir)=>{
+    const type="car:"+model+":"+paint+":"+dir;
+    Tiles.PROPS[type]??={w:2,h:4};return type;
+  };
+  const taken=new Set();
+  // One run of stalls between two end islands. dir is the way the noses point.
+  function run(x0,x1,y,dir,opts={}){
+    const island=x=>{lot.islands.push([x,y]);layout.props.push({type:"oakIsland",x,y});};
+    island(x0);island(x1-2);
+    layout.props.push({type:"lightPole",x:x0,y:dir==="down"?y:y+3,solid:false});
+    for(let x=x0+3;x+2<=x1-3;x+=3){
+      const seed=Math.floor(Tiles.hash(x*73+y*151)*1000),k=(x-x0-3)/3;
+      const accessible=!!opts.accessible&&k<opts.accessible;
+      if(opts.corral===k){
+        // A corral spans both rows of a back-to-back pair.
+        if(dir==="down")layout.props.push({type:"cartCorral",x,y,rotation:-90});
+        lot.stalls.push({x:x-.5,y,dir,corral:true});continue;
+      }
+      lot.stalls.push({x:x-.5,y,dir,accessible});
+      if(taken.has(x+","+y))continue;
+      const full=accessible?seed%3===0:seed%10<7;
+      if(!full)continue;
+      const [model,paint]=models[seed%models.length];
+      layout.props.push({type:carType(model,paint,dir),x,y});
+    }
+  }
+  // The crew parks together by the exit crosswalk: Preston's Tacoma (drawn
+  // by the story), Omar's Jetta, Carlos's Gladiator and Borhan's Altima.
+  for(const x of [108,105,102,99])taken.add(x+",93");
+  layout.props.push(
+    {type:carType("jetta","","down"),x:105,y:93},
+    {type:carType("gladiator","","down"),x:102,y:93},
+    {type:carType("altima","","down"),x:99,y:93},
+  );
+  // South lot: a back-to-back pair, a drive aisle and a single row by the street.
+  run(21,113,93,"down",{corral:13});run(21,113,97,"up",{corral:13});run(21,113,107,"down");
+  run(119,189,93,"down",{accessible:4,corral:12});run(119,189,97,"up",{corral:12});run(119,189,107,"down");
+  // East lot: four pairs and a single row facing the building.
+  for(const y of [22,37,52,67]){
+    const corral=y===22||y===52?6:null;
+    run(141,189,y,"down",{corral});run(141,189,y+4,"up",{corral});
+  }
+  run(141,189,80,"up");
+  // Costco Gasoline: three pump islands under one canopy, an attendant booth
+  // and the price sign on the corner.
+  for(const y of [7,13])for(const x of [150,161,172])layout.props.push({type:"gasPumps",x,y});
+  layout.props.push({type:carType("suv","#2b3036","up"),x:157,y:9},{type:carType("sedan","#c9ccc8","up"),x:168,y:14},
+    {type:carType("pickup","#e8e6df","up"),x:179,y:9});
+  layout.props.push({type:"gasBooth",x:183,y:10},{type:"gasCanopy",x:146,y:3,solid:false},{type:"gasPriceSign",x:188,y:20});
+  // Painted crossings from the doors and the main drive arrows.
+  lot.crosswalks.push({x:113,y:89,w:6,h:4},{x:113,y:101,w:6,h:6},{x:124,y:84,w:6,h:3});
+  for(const [x,y,d] of [[60,103,"right"],[160,103,"left"],[137,60,"down"],[137,30,"up"],[60,91,"left"],[165,90,"left"],[165,33,"right"],[165,48,"left"],[165,63,"right"]])
+    lot.arrows.push({x,y,d});
+  // Staff rooms on the east wall, fitted out like a real Costco back hall:
+  // ceramic-tiled restrooms with partitioned stalls, sink counters and
+  // dryers, and a break room with a kitchenette, vending and tables.
+  {
+    const rows=layout.tiles.map(r=>r.split(""));
+    const floorRoom=(x0,y0,x1,y1,c)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)rows[y][x]=c;};
+    floorRoom(112,3,117,9,"u");floorRoom(112,11,117,17,"u");floorRoom(112,19,117,28,"v");
+    layout.tiles=rows.map(r=>r.join(""));
+    for(const T of [["toiletStalls3",6,2],["toiletStalls2",4,2],["urinals",2,1],["sinkCounter",1,3],["dryerBin",1,1],
+      ["changingTable",1,1],["kitchenette",4,1],["breakFridge",1,2],["vendingSnack",1,2],["vendingDrink",1,2],
+      ["breakTable",2,2],["breakCouch",3,1],["recycleBins",1,1]])Tiles.PROPS[T[0]]??={w:T[1],h:T[2]};
+    layout.props.push(
+      // Women's: three stalls, a two-sink counter, dryer and a baby changer.
+      {type:"toiletStalls3",x:112,y:3},{type:"sinkCounter",x:117,y:5},{type:"dryerBin",x:117,y:8},{type:"changingTable",x:112,y:5},
+      // Men's: two stalls, two urinals with a privacy screen, sinks and dryer.
+      {type:"toiletStalls2",x:112,y:11},{type:"urinals",x:116,y:11},{type:"sinkCounter",x:117,y:13},{type:"dryerBin",x:117,y:16},
+      // Break room. The fridge sits beside the energy-drink stop at 116,21.
+      {type:"kitchenette",x:112,y:19},{type:"recycleBins",x:117,y:19},{type:"breakFridge",x:117,y:20},
+      {type:"vendingSnack",x:117,y:23},{type:"vendingDrink",x:117,y:25},
+      {type:"breakTable",x:113,y:21},{type:"breakTable",x:113,y:25},{type:"breakCouch",x:114,y:27},
+    );
   }
   layout.signs.push({text:"CART RETURN",x:119,y:88,kind:"room"});
   Game.setMap(layout);

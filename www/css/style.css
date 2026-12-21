@@ -220,3 +220,50 @@ canvas { display: block; image-rendering: auto; }
 #preview{image-rendering:auto}
 .outfitChoice{display:grid;gap:5px;text-align:left;width:min(100%,330px);font:700 13px var(--body);color:#ffe2a6}
 #outfit{font:600 16px var(--body);padding:10px 8px;background:#14283d;color:white;border:1px solid #7292aa;border-radius:10px;width:100%;min-width:0;cursor:pointer}
+/* Costco food court self-order kiosk: red header, blue stripe, white menu panels. */
+#foodCourt{background:#0b0d12cc;padding:10px}
+.fcKiosk{width:min(1100px,97vw);height:min(700px,94dvh);display:flex;flex-direction:column;background:#eef0f2;border:8px solid #1f2328;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px #000a;color:#1b1f24;font-family:Arial,Helvetica,sans-serif}
+.fcTop{display:flex;align-items:center;gap:14px;background:#e31837;color:#fff;padding:8px 10px 8px 16px}
+.fcLogo{font:900 italic 26px Arial,Helvetica,sans-serif;letter-spacing:-1px}
+.fcTitle{font:800 19px Arial,Helvetica,sans-serif;letter-spacing:2px}
+.fcStore{margin-left:auto;font-size:12px;opacity:.9}
+#fcClose{margin-left:auto;border:0;background:#ffffff26;color:#fff;font-size:26px;width:42px;height:38px;border-radius:9px;cursor:pointer}
+.fcStripe{height:6px;background:#005daa}
+.fcBody{flex:1;min-height:0;display:grid;grid-template-columns:1fr 260px}
+.fcBoard{overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:12px;align-content:start;overscroll-behavior:contain}
+.fcSection{display:flex;flex-direction:column;gap:6px;background:#fff;border:3px solid #e31837;border-radius:6px;padding:0 0 8px}
+.fcHead{margin:0;padding:6px 10px;background:#e31837;color:#fff;font:800 13px Arial,Helvetica,sans-serif;letter-spacing:1px}
+.fcItem{display:grid;grid-template-columns:60px 1fr auto;align-items:center;gap:8px;margin:0 8px;padding:6px;border:1px solid #d7dbdf;border-radius:6px;background:#fff;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.fcItem:hover{background:#fdf1f3;border-color:#e31837}
+.fcItem:active{transform:scale(.98)}
+.fcBig{grid-template-columns:60px 1fr;background:#fff7e0;border:2px solid #f2b300}
+.fcBig .fcPrice{grid-column:1/-1;font-size:34px;text-align:center}
+.fcPic{width:60px;height:40px;image-rendering:pixelated;background:#f6f7f8;border-radius:4px}
+.fcWords{display:flex;flex-direction:column;min-width:0}
+.fcName{font-size:13px;line-height:1.15;text-transform:uppercase}
+.fcSub{font-size:11px;color:#5d6670}
+.fcPrice{font:900 19px Arial,Helvetica,sans-serif;color:#005daa}
+.fcSide{display:flex;flex-direction:column;gap:8px;padding:12px;background:#fff;border-left:2px solid #d7dbdf;min-height:0}
+.fcSide h3{margin:0;font:800 14px Arial,Helvetica,sans-serif;letter-spacing:1px;color:#005daa}
+.fcList{flex:1;overflow:auto;display:flex;flex-direction:column;gap:5px;min-height:40px}
+.fcEmpty,.fcBal{font-size:12px;color:#5d6670}
+.fcLine{display:grid;grid-template-columns:26px 1fr auto 28px;gap:5px;align-items:center;font-size:12px;padding:5px 0;border-bottom:1px dashed #d7dbdf}
+.fcQty{font-weight:800;color:#e31837}
+.fcLinePrice{font-weight:700}
+.fcMinus{border:1px solid #c9ced3;background:#f2f4f6;color:#1b1f24;font-weight:700;border-radius:6px;height:26px;cursor:pointer;font-size:16px}
+.fcSum{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;border-top:2px solid #1b1f24;padding-top:6px}
+.fcSum b{font-size:26px;color:#005daa}
+.fcPay{border:0;border-radius:9px;background:#005daa;color:#fff;font:800 15px Arial,Helvetica,sans-serif;padding:13px 8px;cursor:pointer}
+.fcPay:disabled{background:#9aa6b2;cursor:default}
+.fcClear{border:1px solid #c9ced3;border-radius:9px;background:#fff;padding:8px;cursor:pointer;color:#1b1f24}
+@media(max-width:720px),(max-height:520px){
+  .fcBody{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .fcSide{border-left:0;border-top:2px solid #d7dbdf;max-height:38dvh}
+  .fcStore{display:none}
+  .fcBoard{grid-template-columns:repeat(auto-fill,minmax(232px,1fr));padding:8px;gap:8px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .fcBody{grid-template-columns:1fr 220px;grid-template-rows:none}
+  .fcSide{border-top:0;border-left:2px solid #d7dbdf;max-height:none}
+  .fcTop{padding:4px 8px}.fcLogo{font-size:20px}.fcKiosk{border-width:4px}.fcSide{gap:5px;padding:8px}.fcSum b{font-size:20px}.fcPay{padding:9px 6px}
+}

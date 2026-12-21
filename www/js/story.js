@@ -2,21 +2,21 @@
 window.createStory=({shift,people,playerLook,save,setState,toast})=>{
   const s=shift.s, $=id=>document.getElementById(id);
   const objectives=[
-    ["Meet Lou by your Tacoma",111,97],
+    ["Meet Lou by your Tacoma",110,95],
     ["Help Amanda with the return",113,70,"Amanda"],
     ["Break up the chicken fight",30,56],
     ["Ask Borhan for a favor",99,39,"Borhan"],
     ["Bring the tickets to the deli",30,56],
-    ["Meet Lou at your truck",111,97]
+    ["Meet Lou at your truck",110,95]
   ];
   const scenes=[
     ["JULY 17   /   8 AM","Preston pulls into work in his lifted gray Tacoma. He's hauling a Christmas tree for Lou. In July."],
-    ["LOU   /   MEMBER SINCE 1987","Thanks for hauling my tree, Preston. Good thing you have that truck! Can you help me return it? Amanda knows the story."],
+    ["LOU   /   MEMBER SINCE 1987","Thanks for hauling my tree, Preston. Good thing you have that truck! Can you help me return it? Membership has the receipt."],
     ["MEMBERSHIP   /   JULY RETURNS","Amanda finds a string of lights wrapped around the receipt. A shout cuts across the store. Two shoppers have grabbed the same chicken!"],
     ["ROTISSERIE   /   ONE LEFT","“I called dibs!”  “I brought a coupon!”  Preston grabs the tray before it hits the floor. Borhan keeps the next-batch tickets at checkout."],
     ["BORHAN   /   CHECKOUT","Two tickets, two hot chickens. Now get back there before somebody calls a lawyer."],
     ["ROTISSERIE   /   PEACE OFFERING","The shoppers let go and take their tickets. Lou gets the last chicken for his Christmas-in-July dinner."],
-    ["LOU   /   DINNER AT SIX","The tree was too tall for my living room. Fit just fine in your Tacoma, though. Bring Amanda and Borhan tonight. I owe you all dinner."]
+    ["LOU   /   DINNER AT SIX","The tree was too tall for my living room. Fit just fine in your Tacoma, though. Bring Borhan, Omar and Carlos tonight. I owe you all dinner."]
   ];
   let shot=-1,elapsed=0;
   const active=()=>s.storyOn&&!!objectives[s.chapter];
@@ -60,23 +60,24 @@ window.createStory=({shift,people,playerLook,save,setState,toast})=>{
     if(!active()||target()[3]!==n.name)return null;
     const friend=(s.friends[n.name]||0)>=2;
     return n.name==="Amanda"?
-      [friend?"Preston! My favorite backup. Look what Lou brought me.":"A Christmas tree in July? Please tell me you have the receipt.",
-       "It's in the branches. He says the top six feet won't light.",
-       "Refund approved. Wait, is that shouting coming from Rotisserie?"]:
+      ["Of course it's you. A Christmas tree in July? Don't make this weird.",
+       "Receipt's in the branches. I'll process it. You can stand over there.",
+       "Refund's done. Now go away. And is that shouting coming from Rotisserie?"]:
       [friend?"For you, buddy? I'll put two fresh ones aside.":"Two people fighting over a chicken? I thought I had a tough register.",
        "Can I get two numbers for the next batch?",
        "Here. And tell them to keep their hands off the potato salad."];
   }
   function finishTalk(n){
     if(active()&&target()[3]===n.name){
-      s.friends[n.name]=Math.min(5,(s.friends[n.name]||0)+1);
+      // Amanda is Preston's ex: the errand never warms things up.
+      if(n.name!=="Amanda")s.friends[n.name]=Math.min(5,(s.friends[n.name]||0)+1);
       scene(s.chapter+1);
     }
   }
   function camera(dt){
     if(shot<0)return null;
     elapsed+=dt;
-    const [x,y]=[ [111,97],[111,97],[112,70],[30,56],[99,39],[30,56],[111,97] ][shot];
+    const [x,y]=[ [109,95],[109,95],[112,70],[30,56],[99,39],[30,56],[109,95] ][shot];
     const ease=1-Math.exp(-elapsed*1.2);
     return {x:x*32+16-(shot===0?72*(1-ease):0),y:y*32-20,zoom:1.05+.45*ease};
   }
@@ -91,7 +92,19 @@ window.createStory=({shift,people,playerLook,save,setState,toast})=>{
     }
     g.fillStyle="#ffd467";g.fillRect(x-4,y-100,8,9);
   }
+  // Preston's lifted gray Tacoma. In the store lot it is drawn top-down in
+  // its stall; the side-view stops pass a ride object instead.
   function truck(g,t,ride=null){
+    if(ride)return sideTruck(g,t,ride);
+    const progress=shot===0?Math.min(1,elapsed/3):1;
+    // Nose-in from the fire lane: the arrival rolls down into the stall.
+    const roll=300*(1-progress)**2;
+    CarArt.top(g,109*32,95*32-roll,{model:"tacoma",scale:1.6,angle:Math.PI,brake:progress<1,
+      tree:active()&&s.chapter===0});
+    if(active()&&shot!==0&&s.chapter!==1)Sprites.person(g,110*32+18,96*32+20,"left",0,{...lou,friendlySmile:true,blink:t%4<.13});
+  }
+  // Original side-view lifted Tacoma, used by the drive-through, driveway and title.
+  function sideTruck(g,t,ride){
     const progress=shot===0?Math.min(1,elapsed/3):1;
     const offset=-196*(1-progress)**2;
     g.save();g.translate(ride?.x??111*32+offset,ride?.y??97*32);

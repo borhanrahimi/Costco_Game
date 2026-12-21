@@ -77,6 +77,24 @@
         <div id="apps"></div>
       </section>
     </div>
+    <div class="overlay" id="foodCourt" hidden>
+      <section class="fcKiosk">
+        <header class="fcTop"><span class="fcLogo">COSTCO</span><span class="fcTitle">FOOD COURT</span><span class="fcStore">Sonterra Park #693</span><button id="fcClose" aria-label="Close menu">×</button></header>
+        <div class="fcStripe"></div>
+        <div class="fcBody">
+          <div id="fcBoard" class="fcBoard"></div>
+          <aside class="fcSide">
+            <h3>YOUR ORDER</h3>
+            <div id="fcOrder" class="fcList"></div>
+            <div class="fcSum"><span>Total</span><b id="fcTotal">$0.00</b></div>
+            <small id="fcBalance" class="fcBal"></small>
+            <button id="fcPay" class="fcPay">Pay</button>
+            <button id="fcClear" class="fcClear">Start over</button>
+            <small class="fcBal">Members only · Prices include tax</small>
+          </aside>
+        </div>
+      </section>
+    </div>
     <div class="overlay" id="record" hidden>
       <div class="card"><pre id="checklist"></pre><div class="row"><button id="toggleStory" class="hudbtn">July story</button><button id="edit" class="hudbtn">Wardrobe</button></div>
         <div class="row"><button id="out" class="hudbtn">− Zoom</button><button id="in" class="hudbtn">+ Zoom</button></div>
@@ -124,6 +142,7 @@
 
   <!-- ===== ENGINE (you normally don't need to touch these) ===== -->
   <script src="js/core.js"></script>
+  <script src="js/cars.js"></script>
   <script src="js/tiles.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/sound.js"></script>
@@ -164,9 +183,11 @@
   <script src="js/venues.js"></script>
   <script src="js/stone-oak.js"></script>
   <script src="js/departments.js"></script>
+  <script src="js/food-court-menu.js"></script>
   <script src="js/phone.js"></script>
   <script src="js/intro.js"></script>
   <script src="js/site.js"></script>
+  <script src="js/lot-life.js"></script>
   <script src="js/a168.js"></script>
   <script src="js/game.js"></script>
 </body>

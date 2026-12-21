@@ -1,6 +1,8 @@
 // Route coordinates are game distances. The phone and cab share one trip.
 window.City = (()=>{
-  const stops=["Warehouse","Stone Oak","Blanco Road","Loop 1604","Downtown","River Walk","Whataburger","In-N-Out","LA Fitness"];
+  const stops=["Costco","Stone Oak",null,"Loop 1604",null,"River Walk","Whataburger","In-N-Out","LA Fitness"];
+  // Preserve the numeric IDs used by existing saves.
+  const turn=(cross,signal)=>cross===850?(signal<0?0:3):(signal<0?7:5);
   const points=SATXMap.nodes.slice(0,stops.length);
   function traffic(p,minutes,dt){
     p.elapsed=(p.elapsed||0)+dt;
@@ -15,7 +17,7 @@ window.City = (()=>{
     const gap=p.cross-p.distance;
     // A signaled turn at the stop line selects the side road.
     if(gap<42&&p.light!=="red"&&p.signal){
-      p.dest=p.cross===850?(p.signal<0?2:3):(p.signal<0?4:5);
+      p.dest=turn(p.cross,p.signal);
       p.toHome=false;p.signal=0;
     }
     p.works=p.distance>1230&&p.distance<1920;
@@ -51,7 +53,7 @@ window.City = (()=>{
       }
       g.save();g.translate(x,y);g.scale(Math.min(1.1,b),Math.min(1.1,b));
       line(196,0,196,-126,6,"#4a5053");line(196,-126,5,-126,5,"#4a5053");
-      rect(72,-122,117,24,"#196444");label(p.cross===850?"BLANCO RD":"LOOP 1604",130,-110,15,"white");
+      rect(72,-122,117,24,"#196444");label(p.cross===850?"SONTERRA":"LOOP 1604",130,-110,15,"white");
       rect(26,-126,24,64,"#29292b");
       ["red","yellow","green"].forEach((c,i)=>dot(38,-114+i*20,8,p.light===c?["#ff3c25","#ffce30","#31ff99"][i]:"#4c5053"));
       g.restore();
@@ -125,5 +127,5 @@ window.City = (()=>{
     g.fillStyle="#151f28";g.fillRect(0,h*.9,w,h*.1);g.fillStyle="white";g.font="bold 12px monospace";g.textAlign="center";
     g.fillText("R   •   REAR CAMERA",w/2,h*.96);
   }
-  return {rearCar,stops,points,traffic,signal,roadside,mirrors,reverse};
+  return {turn,rearCar,stops,points,traffic,signal,roadside,mirrors,reverse};
 })();

@@ -158,9 +158,9 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music,look={}) => {
       }
       if(side===1&&i%11===5){
         rect(-13,-103,6,103,"#6d7779");rect(-114,-145,224,66,"#f6f3df");rect(-111,-142,218,60,"#13694f");
-        const us=[4,5,7,8].includes(p.dest);
+        const us=[5,7,8].includes(p.dest);
         rect(-104,-136,54,48,"#faf6e9");label(us?"US":"LOOP",-77,-124,12,"#162d39");label(us?"281":"1604",-77,-103,20,"#162d39");
-        label(["Sonterra","Stone Oak","Blanco Rd","Loop 1604","Downtown","River Walk","Frontage","TPC Pkwy","Evans Rd"][p.dest],29,-120,21,"#ffffff");
+        label(["Sonterra","Stone Oak","","Loop 1604","","River Walk","Frontage","TPC Pkwy","Evans Rd"][p.dest],29,-120,21,"#ffffff");
         label(p.dest===8?"LA Fitness ↑":p.dest===7?"In-N-Out ↑":p.toHome?"Parkway ↑":us?"South ↑":"Next exit ↑",29,-97,15,"#f5f9e7");
       }
       g.restore();

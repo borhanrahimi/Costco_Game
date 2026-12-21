@@ -227,8 +227,8 @@ assert(banterSeen.has(carlos.banter.line)&&banterSeen.has(carlos.banter.reply),'
 Game.debug.player.x=omar.px-30;Game.debug.player.y=omar.py;
 const stoppedY=omar.py;Game.debug.step(.02);
 assert.equal(omar.py,stoppedY,'Omar must stop near Preston');
-assert.equal(omar.lines[0].text,"What's up kid?");
-assert.equal(omar.lines[1].text,"Whats up mihito?");
+assert.equal(omar.lines[0].text,"What's up, kid?");
+assert.equal(omar.lines[1].text,"What's up, mijito?");
 // Erik calls out without interaction, uses the configured pool, and avoids repeats.
 const erik=Game.debug.people.find(n=>n.name==='Erik');
 Game.debug.teleport(90,60);
@@ -316,7 +316,7 @@ for(const [y,expected] of [[76,6],[63,7],[76,8],[63,9],[72,10]]){
 sim.talk();assert(!sim.driving);
 jobAt(110,36,-1);assert(shift.s.cash>0&&shift.s.day===2);
 element('work').onclick();assert.equal(shift.s.job,0);assert.equal(shift.remaining().length,10);
-assert(sim.blocked(111*32,96*32,sim.player),'Parked Tacoma should block walking through the truck');
+assert(sim.blocked(109*32,95*32,sim.player),'Parked Tacoma should block walking through the truck');
 element('toast').hidden=true;
 let peak=0;
 for(let i=0;i<2400;i++){
@@ -346,7 +346,8 @@ for(let i=0;i<6;i++){
     sim.teleport(Math.floor(n.px/32)-1,Math.floor(n.py/32));
     sim.talk();
     for(let j=0;j<20&&!element('dialog').hidden;j++)sim.talk();
-    assert(shift.s.friends[name]>=2);
+    if(name==="Amanda")assert.equal(shift.s.friends[name],0,"Amanda is Preston's ex: no friendship");
+    else assert(shift.s.friends[name]>=2);
   }else{
     assert(reached.has(x+','+y));sim.teleport(x,y);element('work').onclick();
   }
@@ -386,8 +387,15 @@ for(let i=0;i<60&&place()==='road';i++)travel('up',60);assert.equal(place(),'yar
 assert(trip.shift.s.peachFuzz);
 // The far kiosk accepts an order. Only collection grants food and energy.
 trip.home.enter('store',0,0);trip.teleport(116,52);trip.shift.s.energy=52;
-trip.talk();
-for(let i=0;i<12&&!element('dialog').hidden;i++)trip.talk();
+trip.talk();assert.equal(trip.state,'foodCourt','The kiosk should open the food court menu');
+assert.equal(trip.foodCourt.pay(),false,'An empty order cannot be paid');
+const cashBeforeFood=trip.shift.s.cash;
+trip.foodCourt.add('combo');trip.foodCourt.add('pepSlice');trip.foodCourt.add('nope');
+assert.equal(trip.foodCourt.tray.length,2);
+assert.equal(trip.foodCourt.pay(),true);assert.equal(trip.state,'play');
+assert.equal(trip.shift.s.cash,Math.round((cashBeforeFood-3.49)*100)/100);
+assert.equal(JSON.stringify(trip.shift.s.tray),'["combo","pepSlice"]');
+for(const section of sandbox.FoodCourtMenu)for(const item of section.items)assert(item.price>0&&item.name&&item.icon,'Menu item '+item.id);
 assert.equal(trip.shift.s.ticket,101);assert.equal(trip.hotdogs,0);
 assert.equal(trip.shift.s.energy,52);
 new vm.Script(fs.readFileSync(path.join(www,'js/game.js'),'utf8')).runInContext(sandbox);
@@ -397,7 +405,7 @@ assert.equal(pickup.shift.s.ticket,101);
 pickup.teleport(110,51);pickup.render(2);pickup.talk();
 for(let i=0;i<8&&!element('dialog').hidden;i++)pickup.talk();
 assert.equal(pickup.hotdogs,1);assert.equal(pickup.shift.s.energy,100);
-assert.equal(pickup.shift.s.ticket,undefined);
+assert.equal(pickup.shift.s.ticket,undefined);assert.equal(pickup.shift.s.tray,undefined);
 // Optional jobs can be completed without changing the main shift checklist.
 const {jobs,phone,home,shift:career}=pickup;
 const apps=element('apps');
@@ -433,7 +441,7 @@ for(let i=0;i<jobs.list.length;i++){
 assert.equal(career.s.job,0);
 assert(!pickup.blocked(111.5*32,24.9*32,pickup.player));
 home.enter("inside",206,100);pickup.talk();assert.equal(phone.page,"Mirror");phone.close();
-for(let dest=2;dest<=6;dest++){
+for(const dest of [3,5,6]){
   home.navigate(dest);home.drive(false);
   home.gear();assert(home.p.reverse);pickup.render(1);home.gear();
   sandbox.City.signal(home.p,-1);assert.equal(home.p.signal,-1);
@@ -444,6 +452,7 @@ for(let dest=2;dest<=6;dest++){
 home.p.x=295;pickup.talk();assert.equal(phone.page,"Drive-through");tap("Fries");
 assert.equal(home.p.bag,"Fries");
 for(let a=0;a<9;a++)for(let b=0;b<9;b++){
+  if(!sandbox.City.stops[a]||!sandbox.City.stops[b])continue;
   const trip=sandbox.SATXMap.route(a,b);
   assert(Number.isFinite(trip.total));
   assert.equal(trip.steps.at(-1)?.b??a,b);
@@ -477,7 +486,7 @@ for(const x of [121,305,489])useAt(x,151);
 assert.equal(career.s.gym.sessions,1);assert.equal(career.s.gym.minutes,40);
 assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.gym.sessions,1);
 useAt(305,295);assert(home.road());
-career.s.manualPark=true;home.navigate(1);home.drive(true);
+career.s.manualPark=true;home.navigate(0);home.drive(false);
 home.p.distance=3599;home.p.speed=65;pickup.step(.03);
-assert(home.p.parking);pickup.talk();pickup.step(.02);assert.equal(home.p.place,"yard");
+assert(home.p.parking);pickup.talk();pickup.step(.02);assert.equal(home.p.place,"store");
 console.log(`PASS: ${scripts.length} scripts; ${width}×${map.tiles.length} map; ${map.props.length} fixtures; assets, spawns, doors, reachability, dialogue, forklift exit, saving, input.`);

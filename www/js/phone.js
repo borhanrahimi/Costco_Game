@@ -9,11 +9,11 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
   s.inbox??={};
   const chats={
     "Mama King":[["What's for dinner?","Tacos. Bring Borhan and a bag of ice."],["How's my mustache?","I counted two yesterday. Is the third one new?"],["Heading to work","Love you. Take it easy on 1604."]],
-    "Best friends":[["Usual after work?","Borhan • Two Protein Style, one Animal Style and a Double-Double?","Omar • I’ll grab the booth.","Carlos • You boys better save me a seat."],["Gym tonight?","Omar • Evans Road. I’m in.","Carlos • I’ll meet you after close.","Borhan • I’m riding with Preston."]],
+    "Best friends":[["Usual after work?","Borhan • Two Protein Style, one Animal Style and a Double-Double?","Omar • I’ll grab the booth.","Carlos • You boys better save me a seat."],["Gym tonight?","Omar • Evans Road. I’m in.","Carlos • I’ll meet you after close.","Borhan • I’ll follow you in the Altima."]],
     Omar:[["LA Fitness?","Meet me on 281. I’ve got the playlist."],["Got a minute?","For you? Always, man. What’s up?"]],
-    Carlos:[["Lunch break?","I know, I know. In-N-Out again. I’ll drive this time."],["Cover me?","Yeah, I’ve got your lane. Go see Borhan."]],
+    Carlos:[["Lunch break?","I know, I know. In-N-Out again. I’ll drive the Gladiator this time."],["Cover me?","Yeah, I’ve got your lane. Go see Borhan."]],
     Borhan:[["Still wearing your watch","Good. Now you can be on time for once."],["Notice anything different?","The mustache is coming in great. All three of them!"],["Need help?","Check Jobs. Receiving needs a pallet jack."]],
-    "Front end • Group":[["Who wants lunch?","Carlos • Two slices for me!","Amanda • I'll meet you at pickup."],["How's checkout?","Borhan • Lane seven needs a hand.","Carlos • Beat my scan time!"],["Off the clock","Amanda • River Walk tonight?","Borhan • I'll bring the crew."]]
+    "Front end • Group":[["Who wants lunch?","Carlos • Two slices for me!","Omar • Save me a hot dog."],["How's checkout?","Borhan • Lane seven needs a hand.","Carlos • Beat my scan time!"],["Off the clock","Borhan • In-N-Out tonight? I'll take the Altima.","Carlos • Gladiator's got room for three."]]
   };
   function send(i){
     const row=chats[chat][i];
@@ -57,7 +57,7 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
       const select=i=>{if(i!==current||home.road()){home.navigate(i);open("GPS");}};
       map.onclick=e=>{
         const box=map.getBoundingClientRect();
-        const distances=City.points.map(([x,y])=>Math.hypot(x-(e.clientX-box.left)*300/box.width,y-(e.clientY-box.top)*270/box.height));
+        const distances=City.points.map(([x,y],i)=>!City.stops[i]?Infinity:Math.hypot(x-(e.clientX-box.left)*300/box.width,y-(e.clientY-box.top)*270/box.height));
         const nearest=Math.min(...distances);
         if(nearest<20)select(distances.indexOf(nearest));
       };
@@ -65,10 +65,10 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
       note([(home.road()?"Driving • ":"Next drive • ")+City.stops[dest]+(home.road()?" • "+Math.floor(p.distance/36)+"%":""),address,roads].filter(Boolean).join("\n"));
       button(home.road()?"Back to driving":"Use route • Return to game",close);
       note("Tap a pin or choose a stop. "+(home.road()?"Signal near a light to change course.":"Get in the Tacoma to drive."));
-      for(const i of [7,8,0,1,2,3,4,5,6]){
+      for(const i of [0,1,7,8,3,5,6]){
         button((i===dest?"✓ ":"↗ ")+City.stops[i]+(i===7?"  ★ Preston’s favorite":"")+(i===current&&!home.road()?" • Here":""),()=>select(i));
       }
-      button("Parking • "+(s.manualPark?"Manual":"Automatic"),()=>{s.manualPark=!s.manualPark;save();open(name);});
+      if(dest===0)button("Costco parking • "+(s.manualPark?"Manual":"Automatic"),()=>{s.manualPark=!s.manualPark;save();open(name);});
     }else if(name==="Messages"){
       Object.keys(chats).forEach(n=>button(n,()=>{chat=n;open("Chat");}));
     }else if(name==="Chat"){
@@ -80,7 +80,7 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
       body.scrollTop=body.scrollHeight;
     }else if(name==="Bank"){
       add("div","$"+s.cash.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),"balance");note("Available balance • Preston");
-      for(const [what,cash] of s.ledger||[])note(what+"    "+(cash<0?"−":"+")+"$"+Math.abs(cash).toLocaleString("en-US"));
+      for(const [what,cash] of s.ledger||[])note(what+"    "+(cash<0?"−":"+")+"$"+Math.abs(cash).toLocaleString("en-US",Number.isInteger(cash)?{}:{minimumFractionDigits:2}));
       if(!s.ledger?.length)note("Paychecks appear here after clock-out.");
     }else if(name==="Schedule"){
       note("Day "+s.day+" • "+(s.job<0?"Off duty":"On shift")+"\n"+shift.target()[0]);
@@ -113,7 +113,7 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
     }else if(name==="Casio"){close();api.watch();}
     else if(name==="Drive-through"){
       const favorite=p.dest===7,shop=City.stops[p.dest];
-      note(shop+" • San Antonio\nPreston’s balance   $"+s.cash);
+      note(shop+" • San Antonio\nPreston’s balance   $"+s.cash.toFixed(2));
       const dine=p.place==="diner";
       if(dine)$("appName").textContent="Order at counter";
       const usual="Preston’s usual";

@@ -1,12 +1,12 @@
-// North up. Compress the corridor south of 1604 to keep downtown on screen.
+// North up. Compress the corridor south of 1604 to keep the river on screen.
 // First nine nodes use the saved destination IDs.
 window.SATXMap=(()=>{
   const nodes=[[174,140],[127,79],[53,105],[112,159],[138,236],[172,251],[76,184],[226,47],
     [212,112],[110,115],[143,110],[157,138],[197,157],[55,159],[226,76],[160,202],[174,159],[53,45]];
   const roads=[
-    ["Blanco Rd",[17,2,13],[13,6],[6,4]],
+    ["Frontage Rd",[13,6]],
     ["Stone Oak Pkwy",[3,9,1],[1,14]],
-    ["Huebner Rd",[2,9,10,8]],
+    ["Huebner Rd",[9,10,8]],
     ["Sonterra Blvd",[10,11,0],[0,16]],
     ["Loop 1604",[13,3,16,12]],
     ["US 281",[7,14,8,12,15,4]],
@@ -60,7 +60,7 @@ window.SATXMap=(()=>{
       g.restore();
     }
     stroke([[186,208],[177,223],[158,228],[156,244],[172,251],[166,257],[183,270]],5,"#3a9fbc");
-    for(const [path,w] of [[[[53,45],[45,-3]],3],[[[53,45],[105,35],[127,79]],3],[[[143,110],[154,69],[163,18]],3],[[[226,47],[232,-2]],6],[[[229,30],[260,31],[300,13]],3],[[[0,177],[55,159]],6],[[[197,157],[263,174],[300,179]],6],[[[212,112],[259,120],[302,101]],3],[[[55,159],[65,221],[60,275]],3]]){
+    for(const [path,w] of [[[[143,110],[154,69],[163,18]],3],[[[226,47],[232,-2]],6],[[[229,30],[260,31],[300,13]],3],[[[0,177],[55,159]],6],[[[197,157],[263,174],[300,179]],6],[[[212,112],[259,120],[302,101]],3],[[[55,159],[65,221],[60,275]],3]]){
       stroke(path,w,w===6?"#cfb987":"#879791");
     }
     for(const [name,...parts] of roads)for(const part of parts){
@@ -84,9 +84,11 @@ window.SATXMap=(()=>{
     label("N ↑",17,18,11);label("TPC Pkwy",265,24,9);label("US 281",254,87,10,"#ffe4a6");
     label("H-E-B",187,69,9);label("Evans Rd",267,130,9);label("Sonterra",129,131,9);
     label("Hollywood Park",122,198,9,"#b8cfc8");
-    const labels=[["Costco",173,129],["Stone Oak",118,68],["Blanco Rd",34,94],["Loop 1604",111,174],
-      ["Downtown",97,240],["River Walk",214,256],["Whataburger",51,204],["In-N-Out",262,51],["LA Fitness",253,107]];
-    labels.forEach(([name,x,y],i)=>{
+    const labels=[["Costco",173,129],["Stone Oak",118,68],null,["Loop 1604",111,174],
+      null,["River Walk",214,256],["Whataburger",51,204],["In-N-Out",262,51],["LA Fitness",253,107]];
+    labels.forEach((entry,i)=>{
+      if(!entry)return;
+      const [name,x,y]=entry;
       circle(...nodes[i],5,"#132839");circle(...nodes[i],i===to?4:3,i===to?"#ffcc58":i===7?"#ff6555":"#fff");
       label(name,x,y,11,i===to?"#ffda74":"white");
     });

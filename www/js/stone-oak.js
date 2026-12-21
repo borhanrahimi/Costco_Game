@@ -2,6 +2,13 @@
 window.createStoneOak=(shift,story,look,save,radio)=>{
   const s=shift.s;
   const p=s.trip??={place:"store",x:300,y:260,dir:"down",distance:0,speed:0};
+  if(!City.stops[s.destination])delete s.destination;
+  if(!City.stops[p.origin])p.origin=0;
+  if(p.dest!=null&&!City.stops[p.dest]){
+    p.dest=0;
+    if(p.place==="district")p.place="store";
+  }
+  if(p.dest!==0)p.parking=false;
   s.minutes??=480+s.time;
   const active=()=>p.place!=="store",road=()=>p.place==="road";
   const clamp=(a,b,c)=>Math.max(b,Math.min(c,a));
@@ -20,6 +27,7 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
   const venues=createVenues(p,s,save,()=>drive(true),shift.buddies);
   venues.order=()=>api.order();
   function navigate(dest){
+    if(!City.stops[dest])return;
     s.destination=dest;
     if(road()){p.dest=dest;p.toHome=dest===1;p.parking=false;}
     save();
@@ -51,7 +59,7 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
   function prompt(){
     if(road()){
       const name=City.stops[p.dest];
-      if(p.signal&&p.cross-p.distance<390)return "Turn → "+City.stops[p.cross===850?(p.signal<0?2:3):(p.signal<0?4:5)];
+      if(p.signal&&p.cross-p.distance<390)return "Turn → "+City.stops[City.turn(p.cross,p.signal)];
       if(p.reverse)return "Reverse • ↑ back up · V drive";
       if(p.parking)return "Center in bay · brake · Space to park";
       return name+" • "+Math.floor(p.distance/36)+"% • "+(p.waiting?"Traffic stop":p.works?"Road work":p.rush?"Rush hour":"↑ drive · ↓ brake");
@@ -116,7 +124,7 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
       if(p.distance<3500)p.parking=false;
       p.y=clamp(p.y+p.turn*dt*p.speed*.45,218,315);
       if(p.confirmed){p.confirmed=false;arrive();return;}
-      if(s.manualPark&&p.distance>=3540){
+      if(p.dest===0&&s.manualPark&&p.distance>=3540){
         p.parking=true;
         if(p.distance>=3600){p.distance=3600;p.speed=0;}
         if(p.speed===0&&dx)p.y=clamp(p.y+dx*dt*35,218,315);
@@ -242,6 +250,6 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     if(p.place!=="window")Sprites.person(g,p.x,p.y,p.dir,moving?Math.floor(gait)%4:0,look);
     g.restore();sky(g,w,h,t,!inside()&&!venues.active());
   }
-  const api={gear,navigate,p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather};
+  const api={gear,navigate,p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather,dark};
   return api;
 };

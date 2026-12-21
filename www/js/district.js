@@ -1,8 +1,8 @@
 // Small walkable stops along the Tacoma route.
 window.drawDistrict=(g,p,t,ride,text,r,tree)=>{
-  const river=p.dest===5,downtown=p.dest===4||river,favorite=p.dest===7,burger=favorite||p.dest===6;
+  const river=p.dest===5,favorite=p.dest===7,burger=favorite||p.dest===6;
   r(-600,0,1810,340,"#8dc2dc");r(-600,145,1810,195,"#86a064");
-  if(downtown){
+  if(river){
     for(let i=0;i<14;i++){
       const h=54+(i*23)%74;
       r(i*47,148-h,45,h,i%2?"#997b65":"#657a83");
@@ -68,7 +68,11 @@ window.drawDistrict=(g,p,t,ride,text,r,tree)=>{
         r(x-16,235,32,6,"#ede4cc");
         for(let j=0;j<12;j++)r(x+9+j,226+j,1,24-j*2,"#ede4cc");
       }
-    }else for(let i=0;i<6;i++)r(i*108,189,3,112,"#e6d7b0");
+    }else{
+      r(-600,180,1810,22,"#b9b7ad");
+      r(-600,201,1810,4,"#ece4cf");
+      for(let i=-8;i<16;i++)r(i*85,281,46,3,"#efe9d4");
+    }
   }
   if(burger)ride(p.x,267,true);
   else if(!river)ride(161,262,false);

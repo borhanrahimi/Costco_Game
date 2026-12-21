@@ -214,5 +214,5 @@ window.createFloor = (shift,player,solid) => {
     }
     g.restore();
   }
-  return {train,foodService,register,tick,actors,drawActor,draw,forks,line};
+  return {train,foodService,register,tick,actors,drawActor,draw,forks,line,cart};
 };

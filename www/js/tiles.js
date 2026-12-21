@@ -28,6 +28,7 @@ window.Tiles = (() => {
   Object.assign(HEIGHT, { s:24, t:18, d:22, p:30, f:20 });
   Object.assign(LEGEND, { s:"sink and mirror", t:"toilet", d:"office desk", p:"stall partition", f:"open refrigerated case" });
   LEGEND.a = "main entrance / exit aisle";
+  LEGEND.u = "restroom ceramic tile"; LEGEND.v = "break room vinyl plank";
   LEGEND.r = "continuous merchandise shelving";
   SOLID.add("r");
   // Collision-only diagonal wall; the connected facade supplies its artwork.
@@ -169,13 +170,41 @@ window.Tiles = (() => {
     const v = Math.floor(hash(tx * 73 + ty * 151) * 4);
     const joint = (tx % 4 === 0 ? 1 : 0) + (ty % 4 === 0 ? 2 : 0);
     const stripe = c === "~" ? (tx % 3 === 0 ? 1 : 0) : 0;
-    const key = c + v + joint + stripe;
+    const key = c + v + joint + stripe + (c==="walk"?":"+(tx%2)+(ty%2):"");
     if (floorCache.has(key)) return floorCache.get(key);
     const img = canvas(TS, TS, (g, R) => {
       const seed = v * 977 + joint;
       if(c==="lot"){
-        R(0,0,TS,TS,["#626970","#60676e","#60666c","#61676e"][v]);
-        for(let i=0;i<38;i++)R(Math.floor(hash(seed+i)*31),Math.floor(hash(seed+i+80)*31),2,1,i%2?"#697077":"#565e65");
+        // Sealed asphalt: dark, fine aggregate, the odd oil spot and crack.
+        R(0,0,TS,TS,["#3f444b","#3d4249","#40454c","#3e434a"][v]);
+        for(let i=0;i<46;i++)R(Math.floor(hash(seed+i)*31),Math.floor(hash(seed+i+80)*31),1,1,i%3?"#4a5058":"#33373d");
+        if(v===2&&joint===0){g.fillStyle="#2c30352e";g.beginPath();g.ellipse(16,18,7,4,0,0,7);g.fill();}
+        if(v===3&&joint===1){R(6,10,7,1,"#30343a");R(12,11,6,1,"#30343a");R(17,12,5,1,"#30343a");}
+        return;
+      }
+      if(c==="u"){
+        // 12-inch gray porcelain with white grout; a drain every few squares.
+        R(0,0,TS,TS,"#c9cfd2");
+        for(const a of [0,16])for(const b of [0,16]){R(a+1,b+1,14,14,(a+b+tx+ty)%32?"#d3d8db":"#cdd3d6");R(a+2,b+2,5,1,"#e1e5e7");}
+        if((tx*7+ty*3)%23===0){g.fillStyle="#8e979c";g.beginPath();g.arc(16,16,4,0,7);g.fill();for(let i=-2;i<=2;i+=2)R(13,16+i,7,1,"#6c757a");}
+        return;
+      }
+      if(c==="v"){
+        // Warm wood-look vinyl planks, staggered joints.
+        R(0,0,TS,TS,"#b48a5e");
+        for(let i=0;i<4;i++){
+          const y=i*8,shift=((ty*4+i)*13)%32;
+          R(0,y,TS,7,["#b98f62","#ae8458","#bf966a","#b3895c"][(i+ty)%4]);R(0,y+7,TS,1,"#8f6a45");
+          R((shift+tx*9)%32,y,1,7,"#8f6a45");R((shift+tx*9+5)%32,y+2,6,1,"#c9a379");
+        }
+        return;
+      }
+      if(c==="walk"){
+        // Broom-finished concrete sidewalk with control joints every 2 squares.
+        R(0,0,TS,TS,"#c4c0b6");
+        for(let i=0;i<22;i++)R(Math.floor(hash(seed+i*5)*31),Math.floor(hash(seed+i*9+3)*31),2,1,i%2?"#cbc7bd":"#b9b5ab");
+        if(tx%2===0)R(0,0,1,TS,"#a9a59b");
+        if(ty%2===0)R(0,0,TS,1,"#a9a59b");
         return;
       }
       if (c === "~"){              // parking lot
@@ -719,7 +748,9 @@ window.Tiles = (() => {
   };
   for(const type of Object.keys(medicinePallets)) PROPS[type]={w:2,h:2};
   const propCache = new Map();
-  PROPS.blueCar=PROPS.redCar={w:2,h:4};
+  const carPaint={blueCar:"#426791",redCar:"#ab3a38",silverCar:"#a7afb6",pearlCar:"#e4e2db",slateCar:"#424d5c"};
+  for(const type of [...Object.keys(carPaint),"oakIsland"])PROPS[type]={w:2,h:4};
+  Object.assign(PROPS,{gasPumps:{w:7,h:1},gasBooth:{w:2,h:2},gasCanopy:{w:42,h:16},gasPriceSign:{w:1,h:1},lightPole:{w:1,h:1}});
   function propImage(type, rotation = 0){
     if(rotation === -90){
       const key=type+":north-up";
@@ -1899,56 +1930,29 @@ window.Tiles = (() => {
     }
     if(type === "cornerVestibule"){
       img=canvas(288,352,(g)=>{
-        // One uninterrupted diagonal frontage, rather than rotated tile sprites.
+        // Flat, top-down storefront along the diagonal corner: roof edge,
+        // red band, two door openings, entry mats and the Costco logo.
         const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
-        // Endpoints meet the east and south wall caps exactly. Vertical scale
-        // matches the surrounding low cutaway walls, not a towering billboard.
-        g.save();g.transform(1,-1,0,.4,0,352);
-        const wall=g.createLinearGradient(0,-135,0,0);
-        wall.addColorStop(0,"#dfcfb3");wall.addColorStop(.6,"#bdaa8d");wall.addColorStop(1,"#8b8272");
-        rect(0,-135,256,135,wall);
-        g.strokeStyle="rgba(246,236,215,.28)";g.lineWidth=.6;
-        for(let y=-130;y<0;y+=10){
-          g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke();
-          for(let x=(Math.round(y/10)%2)*12;x<256;x+=24){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+10);g.stroke();}
+        const k=Math.SQRT2,len=256*k;
+        g.save();g.translate(0,352);g.rotate(-Math.PI/4);
+        // Entry canopy shadow and walk-off mats outside each door.
+        rect(0,0,len,30,"rgba(28,30,34,.16)");
+        for(const x of [35,153]){
+          rect(x*k+6,2,62*k-12,34,"#2d3136");
+          for(let i=0;i<8;i++)rect(x*k+10,6+i*4,62*k-20,1,"#3b4046");
         }
-        rect(0,-36,256,8,"#8b725b");rect(0,-22,256,22,"#656a64");
-        for(const [x,label] of [[35,"ENTRANCE"],[153,"EXIT"]]){
-          rect(x-3,-84,68,84,"#c1c2b7");
-          const recess=g.createLinearGradient(x,-80,x+62,0);
-          recess.addColorStop(0,"#111b20");recess.addColorStop(1,"#35423b");
-          rect(x,-80,62,80,recess);
-          for(let y=-80;y<-68;y+=2) rect(x,y,62,1,"#858f89");
-          for(let i=0;i<5;i++){
-            rect(x+10+i*3,-61+i*9,3,1.6,"#f9f3d6");
-            rect(x+49-i*3,-61+i*9,3,1.6,"#f9f3d6");
-          }
-          rect(x,-4,62,4,"#a2a497");
-          rect(x+8,-100,46,12,"#f8f3e5");
-          g.textAlign="center";g.font="bold 8px Arial";g.fillStyle="#a82b31";g.fillText(label,x+31,-91);
-        }
-        rect(110,-76,30,40,"#eeeade");
-        g.font="bold 4px Arial";g.fillStyle="#5a5b52";g.fillText("MEMBERS ONLY",125,-68);
-        for(let y=-63;y<-42;y+=4) rect(115,y,20,1,"#a3a397");
-        // White ribbed upper signboard spans BOTH doorways.
-        const panel=g.createLinearGradient(0,-215,0,-135);
-        panel.addColorStop(0,"#fffef5");panel.addColorStop(1,"#d3d8cf");
-        rect(0,-215,256,80,panel);
-        for(let x=4;x<256;x+=7) rect(x,-215,.6,80,"rgba(80,93,86,.2)");
-        g.font="bold italic 31px Arial";g.fillStyle="#cd3038";g.fillText("COSTCO",128,-178);
-        g.font="bold italic 14px Arial";g.fillStyle="#2a548c";g.fillText("WHOLESALE",142,-155);
-        for(let y=-165;y<-152;y+=4) rect(45,y,33,2,"#2a548c");
-        // Continuous canopy edge and slim supporting stone piers.
-        rect(0,-137,256,5,"#a53439");rect(0,-132,256,6,"#645f51");
-        for(const x of [4,241]){
-          rect(x,-135,11,135,"#d2c2a5");rect(x+9,-135,3,135,"#a99b81");
-          for(let y=-130;y<0;y+=13) rect(x,y,11,.7,"#e6d9bf");
-          rect(x-2,-5,16,5,"#a8a99d");
-        }
-        for(const x of [22,130,226]){
-          rect(x,-126,9,2,"#f9f5d9");
-          const glow=g.createLinearGradient(0,-124,0,-96);glow.addColorStop(0,"rgba(255,246,202,.17)");glow.addColorStop(1,"rgba(255,246,202,0)");rect(x-5,-124,19,28,glow);
-        }
+        // Wall band: gray roof cap, red Costco stripe, white fascia.
+        rect(0,-22,len,22,"#e9e7e1");rect(0,-22,len,4,"#b9b6ae");
+        rect(0,-8,len,5,"#d6262f");rect(0,-3,len,3,"#8a8882");
+        for(const x of [35,153])rect(x*k-3,-22,62*k+6,22,"#2c3236");
+        // Logo panel between the doors.
+        const mid=(97+153)/2*k;
+        rect(mid-44,-21,88,15,"#ffffff");
+        g.textAlign="center";g.font="bold italic 10px Arial";g.fillStyle="#d6262f";g.fillText("COSTCO",mid-6,-11);
+        g.font="bold italic 5px Arial";g.fillStyle="#1d5aa8";g.fillText("WHOLESALE",mid+18,-8);
+        for(let i=0;i<3;i++)rect(mid-40,-15+i*2.5,10,1.2,"#1d5aa8");
+        g.font="bold 8px Arial";g.fillStyle="#f2efe6";
+        g.fillText("ENTRANCE",(35+31)*k,24);g.fillText("EXIT",(153+31)*k,24);
         g.restore();
       });
     }
@@ -2222,9 +2226,12 @@ window.Tiles = (() => {
         R(9,27,14,7,"#554c40"); R(10,28,12,4,"#c8c5ab");
       });
     } else if (type === "bollard"){
-      img = canvas(32, 44, (g, R) => {
-        R(9,37,18,5,"rgba(0,0,0,.2)"); R(11,6,10,33,"#bd202a");
-        R(13,3,6,5,"#d63840"); R(12,7,3,29,"#ed5961"); R(19,8,2,29,"#8f1520");
+      // Steel safety post seen from above: round so any rotation reads the same.
+      img = canvas(32, 32, (g) => {
+        const disk=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();};
+        disk(19,19,9,"rgba(15,20,26,.28)");disk(16,16,9,"#9b1820");disk(16,16,8,"#c8252e");
+        g.strokeStyle="#f3f1ea";g.lineWidth=2;g.beginPath();g.arc(16,16,6,0,7);g.stroke();
+        disk(16,16,4,"#e2464e");disk(14,14,1.6,"#ff9aa0");
       });
     } else if (type === "canopy"){
       img = canvas(576, 100, (g, R) => {
@@ -2275,8 +2282,167 @@ window.Tiles = (() => {
         }
       });
     }
-    if(type==="blueCar"||type==="redCar"){
-      const paint=type==="blueCar"?"#416da1":"#b63741";
+    if(type.startsWith("car:")){
+      // Lot cars use the same top-down art as the overhead drive.
+      const [,model,paint,dir]=type.split(":"),m=CarArt.MODELS[model],k=1.75;
+      const H=Math.max(136,Math.ceil(64+m.l*k/2+10));
+      img=canvas(64,H,(g)=>CarArt.top(g,32,H-64,{model,paint:paint||undefined,scale:k,angle:dir==="down"?Math.PI:0}));
+    }
+    // ---- Staff rooms ----
+    const room=(w,h,rise,fn)=>canvas(w*32,h*32+rise,(g,R)=>fn(g,R,rise));
+    if(type==="toiletStalls3"||type==="toiletStalls2"){
+      const n=type==="toiletStalls3"?3:2;
+      img=room(n*2,2,26,(g,R,u)=>{
+        // Beige powder-coated partitions with doors swung open, toilets seen from above.
+        R(0,u-26,n*64,26,"#e9e6dd");R(0,u-26,n*64,4,"#f6f4ee");R(0,u-4,n*64,4,"#c7c3b8");   // back wall tile band
+        for(let i=0;i<n;i++){
+          const x=i*64;
+          g.fillStyle="#f5f6f6";g.beginPath();g.ellipse(x+32,u+16,10,13,0,0,7);g.fill();
+          g.fillStyle="#dfe3e5";g.beginPath();g.ellipse(x+32,u+17,6,9,0,0,7);g.fill();
+          g.fillStyle="#b9d1dc";g.beginPath();g.ellipse(x+32,u+18,4,6,0,0,7);g.fill();
+          R(x+22,u+1,20,8,"#f1f2f2");R(x+22,u+8,20,2,"#c9ccce");                         // tank
+          R(x+48,u+20,9,9,"#d7d9db");R(x+50,u+22,5,5,"#f4f4f4");                       // paper roll
+          R(x,u-6,4,70,"#b9a98d");R(x+1,u-6,1,70,"#d4c6aa");                          // partition
+          R(x+4,u+58,30,4,"#c9b99c");R(x+34,u+40,4,22,"#c9b99c");                     // open door
+          R(x+30,u+58,4,4,"#7d7f80");
+        }
+        R(n*64-4,u-6,4,70,"#b9a98d");
+        if(n===3){R(130,u+48,60,14,"#2f5f9e33");g.font="bold 9px Arial";g.fillStyle="#2f5f9e";g.textAlign="center";g.fillText("♿",160,u+58);}
+      });
+    }
+    if(type==="urinals"){
+      img=room(2,1,30,(g,R,u)=>{
+        R(0,u-30,64,30,"#e9e6dd");R(0,u-30,64,4,"#f6f4ee");
+        for(const x of [8,40]){R(x,u-20,16,26,"#f5f6f6");R(x+2,u-14,12,18,"#dfe3e5");R(x+6,u-26,4,8,"#b7bec2");R(x+3,u+2,10,3,"#b9d1dc");}
+        R(30,u-24,4,44,"#b9a98d");                                                    // privacy screen
+      });
+    }
+    if(type==="sinkCounter"){
+      // Two sinks on a dark quartz counter along the east wall, mirror above.
+      img=room(1,3,12,(g,R,u)=>{
+        R(24,u-12,8,104,"#9fb7c2");R(26,u-10,4,100,"#c4d7df");R(27,u-6,1,30,"#eef5f8");
+        R(2,u-4,24,96,"#4b4f54");R(2,u-4,24,3,"#6a6f75");R(2,u+89,24,3,"#33363a");
+        for(const y of [u+22,u+64]){g.fillStyle="#f1f3f4";g.beginPath();g.ellipse(13,y,9,12,0,0,7);g.fill();
+          g.fillStyle="#cfd6d9";g.beginPath();g.ellipse(13,y+1,6,8,0,0,7);g.fill();R(20,y-2,6,4,"#c0c7cb");}
+        R(8,u+40,10,8,"#e7eaec");R(10,u+42,6,4,"#9aa3a8");
+      });
+    }
+    if(type==="dryerBin"){
+      img=room(1,1,30,(g,R,u)=>{
+        R(6,u-26,20,14,"#d7dadc");R(8,u-24,16,6,"#b7bdc1");R(12,u-14,8,3,"#5f666b");     // hand dryer
+        R(6,u+2,20,26,"#8d9498");R(8,u+4,16,4,"#5c6266");                               // trash can
+      });
+    }
+    if(type==="changingTable"){
+      img=room(1,1,22,(g,R,u)=>{R(2,u-18,28,34,"#e8e2d4");R(4,u-16,24,28,"#d2c9b5");R(10,u-12,12,4,"#6c8fb3");R(2,u+16,28,3,"#b9b09c");});
+    }
+    if(type==="kitchenette"){
+      img=room(4,1,40,(g,R,u)=>{
+        R(0,u-40,128,22,"#7f5a3c");R(2,u-38,124,18,"#93694a");                           // upper cabinets
+        for(const x of [2,33,64,95])R(x+13,u-31,4,4,"#d7c39a");
+        R(0,u-16,128,48,"#e4e0d6");R(0,u-16,128,5,"#f4f2ec");R(0,u+20,128,12,"#8a6243");   // counter + base
+        R(8,u-12,30,20,"#2b2f34");R(10,u-10,22,14,"#4a6474");R(33,u-10,3,14,"#c9d0d3");    // microwave
+        R(44,u-10,30,20,"#c9cfd2");R(48,u-6,22,12,"#9aa5ab");R(56,u-12,6,6,"#b9c1c5");    // sink
+        R(84,u-12,16,22,"#1f2226");R(87,u-2,10,10,"#7a4a2a");R(86,u-14,12,3,"#c0392b");   // coffee maker
+        R(106,u-10,16,16,"#f2f2ef");R(108,u-8,12,4,"#d6262f");                            // paper towels
+      });
+    }
+    if(type==="breakFridge"){
+      img=room(1,2,40,(g,R,u)=>{R(1,u-38,30,100,"#dfe3e4");R(3,u-36,26,98,"#eef1f2");R(3,u-6,26,2,"#b7bec2");R(24,u-30,3,18,"#9aa3a8");R(24,u+4,3,30,"#9aa3a8");});
+    }
+    const vend=(face,rows,label)=>room(1,2,46,(g,R,u)=>{
+      R(0,u-46,32,110,"#1c2733");R(2,u-44,22,74,face);
+      for(let j=0;j<rows;j++)for(let i=0;i<3;i++)R(4+i*7,u-40+j*12,5,8,["#d6262f","#f2c21b","#2f8fd6","#43a34b","#e67e22"][(i+j*2)%5]);
+      R(25,u-40,5,20,"#9aa5ab");R(26,u-16,3,8,"#2c3e50");R(4,u+34,20,10,"#0e141a");
+      g.save();g.translate(29,u+50);g.rotate(-Math.PI/2);g.font="bold 6px Arial";g.fillStyle="#fff";g.fillText(label,0,0);g.restore();
+    });
+    if(type==="vendingSnack")img=vend("#2a3a48",6,"SNACKS");
+    if(type==="vendingDrink")img=vend("#7a1f24",5,"COLD DRINKS");
+    if(type==="breakTable"){
+      img=room(2,2,10,(g,R,u)=>{
+        const chair=(x,y)=>{g.fillStyle="#2f5f7a";g.beginPath();g.roundRect(x-7,y-7,14,14,3);g.fill();g.fillStyle="#3f7896";g.fillRect(x-5,y-5,10,4);};
+        chair(32,u+3);chair(32,u+60);chair(5,u+32);chair(59,u+32);
+        g.fillStyle="#1a202833";g.beginPath();g.arc(35,u+36,20,0,7);g.fill();
+        g.fillStyle="#d9d3c4";g.beginPath();g.arc(32,u+32,20,0,7);g.fill();
+        g.fillStyle="#e8e3d6";g.beginPath();g.arc(30,u+29,14,0,7);g.fill();
+        R(38,u+24,6,8,"#f4f4f2");R(39,u+25,4,2,"#c0392b");                                // a cup
+      });
+    }
+    if(type==="breakCouch"){
+      img=room(3,1,22,(g,R,u)=>{R(0,u-20,96,14,"#3f4b5c");R(0,u-6,96,30,"#55657a");R(0,u-6,8,30,"#3f4b5c");R(88,u-6,8,30,"#3f4b5c");
+        for(const x of [10,40,68])R(x,u-2,26,20,"#62748b");});
+    }
+    if(type==="recycleBins"){
+      img=room(1,1,18,(g,R,u)=>{R(2,u-14,13,42,"#2f7fc1");R(17,u-14,13,42,"#3f8f45");R(4,u-12,9,3,"#1c4f7a");R(19,u-12,9,3,"#245a2a");});
+    }
+    if(type==="lightPole"){
+      // Seen from above: concrete base, pole cap and a twin shoebox head.
+      img=canvas(32,32,(g,R)=>{
+        g.fillStyle="#1018203a";g.beginPath();g.ellipse(19,22,9,4,0,0,7);g.fill();
+        g.fillStyle="#b9b5aa";g.beginPath();g.arc(16,16,6,0,7);g.fill();
+        g.fillStyle="#5b6266";g.beginPath();g.arc(16,16,3,0,7);g.fill();
+        R(4,14,24,4,"#4a5156");R(2,13,7,6,"#353b40");R(23,13,7,6,"#353b40");
+        R(3,14,5,4,"#e8eef0");R(24,14,5,4,"#e8eef0");
+      });
+    }
+    if(type==="gasPumps"){
+      // Concrete island, bollards and two dispensers with red Costco trim.
+      img=canvas(224,48,(g,R)=>{
+        R(4,26,216,20,"#1a20283a");R(0,20,220,22,"#c7c3b8");R(0,20,220,3,"#e3dfd4");R(0,39,220,3,"#9a968c");
+        for(const x of [6,208])R(x,16,8,22,"#f2c21b");
+        for(const x of [36,128]){
+          R(x,6,56,32,"#e9ebea");R(x,6,56,4,"#c8322f");R(x+4,14,20,10,"#20323e");R(x+6,16,16,6,"#5cd0a1");
+          R(x+30,14,22,4,"#3b4249");R(x+30,20,22,4,"#3b4249");R(x+30,26,22,4,"#3b4249");
+          R(x-4,22,4,12,"#202528");R(x+56,22,4,12,"#202528");
+          g.font="bold 6px Arial";g.fillStyle="#c8322f";g.textAlign="center";g.fillText("COSTCO",x+28,36);
+        }
+      });
+    }
+    if(type==="gasBooth"){
+      img=canvas(64,72,(g,R)=>{
+        R(4,16,60,56,"#1a20283a");R(0,8,60,58,"#e6e3da");R(0,8,60,6,"#c8322f");R(6,20,48,18,"#7fa9bd");
+        R(8,22,20,3,"#ffffff66");R(22,46,16,20,"#6c7479");
+        g.font="bold 7px Arial";g.fillStyle="#fff";g.textAlign="center";g.fillText("COSTCO",30,14);
+      });
+    }
+    if(type==="gasPriceSign"){
+      img=canvas(64,120,(g,R)=>{
+        R(26,70,12,50,"#6d7174");R(30,112,14,6,"#1a202855");
+        R(2,6,60,70,"#1d2a39");R(4,8,56,16,"#e31837");
+        g.textAlign="center";g.font="bold 9px Arial";g.fillStyle="#fff";g.fillText("COSTCO",32,17);
+        g.font="bold 6px Arial";g.fillText("GASOLINE",32,23);
+        for(const [i,l,v] of [[0,"REG","2.69"],[1,"PREM","3.19"]]){
+          R(6,28+i*22,52,18,"#0b1118");g.font="bold 5px Arial";g.fillStyle="#d7dde2";g.fillText(l,16,40+i*22);
+          g.font="bold 11px monospace";g.fillStyle="#ffb21a";g.fillText(v,40,42+i*22);
+        }
+      });
+    }
+    if(type==="gasCanopy"){
+      // Drawn last, above people and cars: translucent roof, solid fascia.
+      img=canvas(42*32,16*32,(g,R)=>{
+        R(0,0,1344,512,"#f1f2ee30");
+        g.strokeStyle="#ffffff88";g.lineWidth=2;
+        for(let x=96;x<1344;x+=96){g.beginPath();g.moveTo(x,10);g.lineTo(x,502);g.stroke();}
+        R(0,0,1344,10,"#e31837");R(0,502,1344,10,"#e31837");R(0,0,10,512,"#e31837");R(1334,0,10,512,"#e31837");
+        R(0,10,1344,6,"#ffffff");R(0,496,1344,6,"#ffffff");
+        for(const [x,y] of [[80,96],[640,96],[1240,96],[80,416],[640,416],[1240,416]])R(x,y,16,16,"#c9c6bd");
+        g.font="bold italic 40px Arial";g.textAlign="center";g.fillStyle="#e31837";g.fillText("COSTCO",560,62);
+        g.font="bold italic 22px Arial";g.fillStyle="#1d5aa8";g.fillText("GASOLINE",760,60);
+      });
+    }
+    if(type==="oakIsland"){
+      img=canvas(64,165,(g,R)=>{
+        const disk=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();};
+        R(0,37,64,128,"#b9b4a9");R(4,41,56,120,"#777c4d");
+        for(let j=0;j<36;j++)R(6+j*17%48,42+j*43%112,4,3,j%2?"#a59a6a":"#65563e");
+        for(let j=0;j<4;j++)disk(32,83+j*10,24,"#1a282a3b");
+        R(27,41,9,59,"#604431");R(28,47,3,50,"#886041");
+        for(let j=0;j<13;j++)disk(32+Math.sin(j*2)*14,44+Math.cos(j*2)*22,17,["#224c3b","#346144","#47754a","#678451"][j%4]);
+        for(let j=0;j<7;j++)disk(12+j*13%41,135+j*5%16,8,j%2?"#52673f":"#809154");
+      });
+    }
+    if(carPaint[type]){
+      const paint=carPaint[type];
       img=canvas(64,136,(g,R)=>{
         R(3,8,61,128,"#26313b66");R(2,5,59,124,"#232b31");
         R(4,2,55,120,paint);R(7,17,49,78,"#1c3546");
@@ -2284,6 +2450,11 @@ window.Tiles = (() => {
         R(13,36,37,2,"#ffffff66");R(10,80,43,12,"#496779");
         for(const x of [7,43]){R(x,4,13,5,"#ff7037");R(x,114,13,6,"#ffefb3");}
         R(21,121,20,5,"#deddd6");
+        R(5,10,2,99,"#ffffff40");R(54,14,3,96,"#12172142");
+        R(8,96,45,2,"#101b2b55");R(10,100,41,2,"#ffffff50");
+        R(17,114,28,5,"#222c32");R(20,115,21,1,"#cad6d9");
+        for(const x of [0,55])R(x,81,7,6,paint);
+        for(let i=0;i<5;i++)R(12+i*7,82,3,7,"#badcf033");
       });
     }
     propCache.set(type, img);

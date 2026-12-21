@@ -20,6 +20,29 @@
     if (row.length !== MW) console.warn(`Map row ${i} is ${row.length} squares wide, expected ${MW}. Filling the gap with wall.`);
     return row.padEnd(MW, "W").split("");
   });
+  // Outdoor squares: flood-fill the open "X" ground from the map edge. The
+  // two squares beside the building become sidewalk, the rest asphalt.
+  const outdoor=new Uint8Array(MW*MH);
+  {
+    const queue=[];
+    for(let x=0;x<MW;x++)queue.push([x,0],[x,MH-1]);
+    for(let y=0;y<MH;y++)queue.push([0,y],[MW-1,y]);
+    while(queue.length){
+      const [x,y]=queue.pop();
+      if(x<0||y<0||x>=MW||y>=MH||outdoor[y*MW+x]||grid[y][x]!=="X")continue;
+      outdoor[y*MW+x]=1;queue.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+    }
+    for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+      if(outdoor[y*MW+x]!==1)continue;
+      let near=false;
+      for(let dy=-2;dy<=2&&!near;dy++)for(let dx=-2;dx<=2;dx++){
+        const c=grid[y+dy]?.[x+dx];
+        if(c&&c!=="X"&&!outdoor[(y+dy)*MW+x+dx]){near=true;break;}
+      }
+      if(near)outdoor[y*MW+x]=2;
+    }
+  }
+  const ground=(tx,ty)=>outdoor[ty*MW+tx];
   // Props (like the forklift) block the squares they cover.
   const props = (M.props || []).map(p => {
     const size=Tiles.PROPS[p.type] || { w:1,h:1 };
@@ -27,8 +50,9 @@
   });
   const propSolid = new Set();
   props.filter(p => p.solid !== false).forEach(p => { for (let y = 0; y < p.size.h; y++) for (let x = 0; x < p.size.w; x++) propSolid.add((p.x + x) + "," + (p.y + y)); });
-  // Preston parks across the middle of the south lot.
-  for(let y=95;y<=96;y++)for(let x=108;x<=113;x++)propSolid.add(x+","+y);
+  // Preston's Tacoma is parked nose-in by the exit crosswalk.
+  const TRUCK=M.lot?.tacoma||{x:108,y:93};
+  for(let y=TRUCK.y;y<TRUCK.y+4;y++)for(let x=TRUCK.x;x<TRUCK.x+2;x++)propSolid.add(x+","+y);
   const isSolid = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || Tiles.SOLID.has(grid[ty][tx]) || propSolid.has(tx + "," + ty);
   const isObject = c => Tiles.HEIGHT[c] > 0;
 
@@ -237,7 +261,7 @@
   }
 
   function atTruck(){
-    return !driving&&Math.abs(player.x/32-111)<3.8&&Math.abs(player.y/32-96.5)<2.7;
+    return !driving&&Math.abs(player.x/32-(TRUCK.x+1))<2.6&&Math.abs(player.y/32-(TRUCK.y+2.2))<3.4;
   }
   function action(){
     if (state !== "play") return;
@@ -259,7 +283,11 @@
     if(n.action==="order"&&shift.s.ticket){
       toast("Order "+shift.s.ticket+" • Collect at the left window");return;
     }
-    if(n.action==="hotdog")n.lines=[{who:n.name,text:"Order "+shift.s.ticket+"! Here's your hot dog and soda."}];
+    if(n.action==="order"){foodCourt.open();return;}
+    if(n.action==="hotdog"){
+      const tray=(shift.s.tray||["combo"]).map(id=>foodCourt.items.get(id)).filter(Boolean);
+      n.lines=[{who:n.name,text:"Order "+shift.s.ticket+"! Here's your "+foodCourt.names(tray)+"."},{who:n.name,text:tray.some(it=>it.id==="combo")?"Drinks are at the fountain. Enjoy!":"Enjoy, and have a good shift!"}];
+    }
     if(n.conversationVariants?.length){
       let index=Math.floor(Math.random()*n.conversationVariants.length);
       if(index===n.lastConversation && n.conversationVariants.length>1)index=(index+1)%n.conversationVariants.length;
@@ -338,21 +366,24 @@
     const who = talk.who;
     talk.who = null;
     if(who?.originalLines){who.lines=who.originalLines;delete who.originalLines;}
-    if(who?.action==="order"){
-      shift.s.ticket=101+hotdogs%899;
-      toast("Order "+shift.s.ticket+" • Pick up at the left window");
-    }else if(who)shift.greet(who);
+    if(who&&who.action!=="order")shift.greet(who);
     if(who?.afterConversationThought){
       queuedThoughts=Array.isArray(who.afterConversationThought)?[...who.afterConversationThought]:[who.afterConversationThought];
       thought=queuedThoughts.shift();thoughtT=THOUGHT_SHOW;
     }
     if (who && who.isStation && who.action === "hotdog"){
+      const ticket=shift.s.ticket,got=foodCourt.collect(),dogs=got.filter(it=>it.id==="combo").length;
       delete shift.s.ticket;
-      hotdogs++;
-      $("dogs").textContent = hotdogs; $("dogStat").hidden = false;
-      boostT = who.boostSeconds || 15; boostKind = "hotdog";
       Sound.beep(523, 0.08); setTimeout(() => Sound.beep(659, 0.08), 90); setTimeout(() => Sound.beep(784, 0.12), 180);
-      toast(`${hotdogs === 1 ? "Hot dog" : hotdogs + " hot dogs"} for $${(who.price || 1.5).toFixed(2)}! ${who.afterwards || ""}`);
+      if(dogs){
+        hotdogs+=dogs;
+        $("dogs").textContent = hotdogs; $("dogStat").hidden = false;
+        boostT = who.boostSeconds || 15; boostKind = "hotdog";
+        toast(`${hotdogs === 1 ? "Hot dog" : hotdogs + " hot dogs"} eaten! ${who.afterwards || ""}`);
+      }else if(got.some(it=>it.boost==="energy")){
+        boostT = 30; boostKind = "energy";
+        toast("Order "+ticket+" • Mocha freeze kicks in. Energy boost!");
+      }else toast("Order "+ticket+" • "+foodCourt.names(got)+". Energy restored!");
     }
     if (who && who.isStation && who.action === "energyDrink"){
       boostT = who.boostSeconds || 30; boostKind = "energy";
@@ -466,7 +497,8 @@
     if(home.active()){
       home.step(dt);
       if(!home.active()){
-        for(const [x,y] of [[111,98],[108,98],[114,98],[106,98],[116,86]]){
+        // Step out beside the Tacoma: the gap by the island, then the fire lane.
+        for(const [x,y] of [[110,95],[110,94],[110,96],[109,91],[116,86]]){
           if(!blocked((x+.5)*TS,(y+1)*TS-2,player)){
             player.x=(x+.5)*TS;player.y=(y+1)*TS-2;break;
           }
@@ -476,6 +508,7 @@
       return;
     }
     staffAccess=!!shift.s.badged;
+    lotLife?.step(dt);
     const startX=player.x,startY=player.y;
     const k = Input.keys, st = Input.stick;
     let mx = (k.right?1:0) - (k.left?1:0), my = (k.down?1:0) - (k.up?1:0);
@@ -644,18 +677,78 @@
   // Draw sliding glass panels in the same local coordinates as the facade.
   const doors=[0,0];
   function glassDoors(){
-    ctx.save();ctx.translate(111*TS,88*TS);ctx.transform(1,-1,0,.4,0,0);
+    // Top-down sliding doors set into the diagonal storefront band.
+    ctx.save();ctx.translate(111*TS,88*TS);ctx.rotate(-Math.PI/4);
+    const k=Math.SQRT2;
     [35,153].forEach((x,i)=>{
       const close=shift.near(111+x/TS,86-x/TS,3.2);
       doors[i]+=((close?1:0)-doors[i])*.16;
+      const start=x*k,len=62*k,half=len/2,open=doors[i]*half*.92;
+      ctx.fillStyle="#2c3236";ctx.fillRect(start-3,-16,len+6,16);
+      ctx.fillStyle="#3c4448";ctx.fillRect(start,-14,len,12);
       for(const side of [-1,1]){
-        const edge=x+31+side*doors[i]*29;
-        ctx.fillStyle="#90d4ed66";ctx.fillRect(edge,-77,side*30*(1-doors[i]),76);
-        ctx.fillStyle="#d5e7ed";ctx.fillRect(edge,-77,side*2,77);
-        ctx.fillStyle="#bc3436";ctx.fillRect(edge,-37,side*30*(1-doors[i]),6);
+        const w=half-open, from=side<0?start:start+len-w;
+        ctx.fillStyle="#8fd2ea";ctx.fillRect(from,-10,w,5);
+        ctx.fillStyle="#d8eef6";ctx.fillRect(from,-10,w,1);
+        ctx.fillStyle="#b9c3c8";ctx.fillRect(side<0?from+w-2:from,-12,2,9);
       }
     });
     ctx.restore();
+  }
+
+  // Asphalt paint: stall lines, accessible bays, crosswalks, fire lane curb
+  // and drive arrows. Drawn flat on the ground under cars and people.
+  function paintLot(x0,x1,y0,y1){
+    const L=M.lot;if(!L)return;
+    const inView=(x,y,w,h)=>x+w>=x0-1&&x<=x1+1&&y+h>=y0-1&&y<=y1+1;
+    const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+    // Curbs: a light concrete lip where sidewalk meets asphalt; the store
+    // front is painted red for the fire lane.
+    for(let ty=Math.max(1,y0);ty<=Math.min(MH-2,y1);ty++)for(let tx=Math.max(1,x0);tx<=Math.min(MW-2,x1);tx++){
+      if(ground(tx,ty)!==2)continue;
+      const fire=ty>=86&&ty<=91;
+      if(ground(tx,ty+1)===1){R(tx*TS,(ty+1)*TS-4,TS,4,"#d9d5cb");if(fire)R(tx*TS,(ty+1)*TS-3,TS,3,"#c33a32");}
+      if(ground(tx,ty-1)===1)R(tx*TS,ty*TS,TS,4,"#d9d5cb");
+      if(ground(tx+1,ty)===1)R((tx+1)*TS-4,ty*TS,4,TS,"#d9d5cb");
+      if(ground(tx-1,ty)===1)R(tx*TS,ty*TS,4,TS,"#d9d5cb");
+    }
+    if(y1>=88&&y0<=92){
+      ctx.save();ctx.font="bold 15px Arial";ctx.fillStyle="#d8c9c0b0";ctx.textAlign="center";
+      for(let x=26;x<110;x+=20)if(x>=x0-3&&x<=x1+3)ctx.fillText("FIRE LANE",x*TS,91.6*TS);
+      ctx.restore();
+    }
+    for(const st of L.stalls){
+      if(!inView(st.x,st.y,3,4))continue;
+      const x=st.x*TS,y=st.y*TS,line="#ecebe4";
+      if(st.accessible){
+        R(x+3,y,TS*3-6,TS*4,"#2f5f9e40");
+        ctx.save();ctx.translate(x+48,y+64);ctx.fillStyle="#f4f6f8d0";
+        ctx.beginPath();ctx.arc(-2,-14,4,0,7);ctx.fill();
+        ctx.fillRect(-4,-8,4,12);ctx.fillRect(-4,2,12,3);ctx.fillRect(6,2,3,10);
+        ctx.lineWidth=3;ctx.strokeStyle="#f4f6f8d0";ctx.beginPath();ctx.arc(-3,8,9,Math.PI*.5,Math.PI*1.6);ctx.stroke();
+        ctx.restore();
+        R(x,y,3,TS*4,"#3c78c8");R(x+TS*3-3,y,3,TS*4,"#3c78c8");
+        continue;
+      }
+      R(x,y+(st.dir==="down"?0:6),3,TS*4-6,line);
+      R(x+TS*3-3,y+(st.dir==="down"?0:6),3,TS*4-6,line);
+    }
+    // Back-to-back rows share a painted centre line.
+    for(const st of L.stalls){
+      if(st.dir!=="down"||!inView(st.x,st.y,3,4))continue;
+      if(L.stalls.some(o=>o.dir==="up"&&o.x===st.x&&o.y===st.y+4))R(st.x*TS,(st.y+4)*TS-2,TS*3,3,"#ecebe4");
+    }
+    for(const c of L.crosswalks){
+      if(!inView(c.x,c.y,c.w,c.h))continue;
+      if(c.h>c.w)for(let y=c.y;y<c.y+c.h;y++)R(c.x*TS+6,y*TS+6,c.w*TS-12,18,"#f1efe6");
+      else for(let x=c.x;x<c.x+c.w;x++)R(x*TS+6,c.y*TS+6,18,c.h*TS-12,"#f1efe6");
+    }
+    for(const a of L.arrows){
+      if(!inView(a.x-2,a.y-2,4,4))continue;
+      ctx.save();ctx.translate(a.x*TS,a.y*TS);ctx.rotate({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2}[a.d]);
+      ctx.fillStyle="#eeede6d0";ctx.fillRect(-5,-10,10,46);
+      ctx.beginPath();ctx.moveTo(-16,-8);ctx.lineTo(0,-30);ctx.lineTo(16,-8);ctx.fill();ctx.restore();
+    }
   }
 
   function render(t){
@@ -675,16 +768,11 @@
     // 1) floors (objects sit on concrete)
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++){
       const c = grid[ty][tx];
-      ctx.drawImage(Tiles.floor(ty>=90?"lot":isObject(c) ? "." : c, tx, ty), tx*TS, ty*TS);
+      const out=ground(tx,ty);
+      ctx.drawImage(Tiles.floor(out===1?"lot":out===2?"walk":isObject(c) ? "." : c, tx, ty), tx*TS, ty*TS);
     }
+    paintLot(x0,x1,y0,y1);
     // soft shadows on the floor in front of objects
-    // Angled entrance canopy casts a graduated shadow onto its outside apron.
-    for(const p of props.filter(p => p.type === "cornerDoor" || p.type === "cornerWall")){
-      for(let strip=0;strip<5;strip++){
-        ctx.fillStyle=`rgba(31,28,23,${.12-strip*.02})`;
-        ctx.fillRect(p.x*TS-6,(p.y+1)*TS+strip*5,TS+6,5);
-      }
-    }
     ctx.fillStyle = "rgba(20,22,28,.16)";
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++){
       const c = grid[ty][tx];
@@ -693,15 +781,9 @@
     ctx.fillStyle = "#e8c341";
     (M.floorLines || []).forEach(l => ctx.fillRect(Math.round(l.x*TS), Math.round(l.y*TS), Math.round(l.length*TS), 3));
 
-    // Tire marks, striped bays and a pedestrian crossing beside the return.
-    if(y1>=90){
-      ctx.fillStyle="#fff6c9aa";
-      for(let x=1;x<MW;x+=4)ctx.fillRect(x*TS,94*TS,3,4*TS);
-      for(let x=106;x<114;x++)ctx.fillRect(x*TS,91*TS,18,2*TS);
-    }
     // 2) collect everything that stands up, then draw in order
     const list = floor.actors.map(actor=>({k:actor.y,actor}));
-    list.push({k:97*TS,truck:true});
+    list.push({k:(TRUCK.y+4)*TS,truck:true});
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++){
       const c = grid[ty][tx];
       if (!isObject(c)) continue;
@@ -715,6 +797,7 @@
     }
     for (const n of npcs) list.push({ k: n.py, npc: n });
     for (const v of vehicles) if (v !== driving) list.push({ k: v.py, veh: v });
+    if(lotLife)for(const it of lotLife.items({x0,x1,y0,y1}))list.push({k:it.k,lot:it});
     if(player.dir==="up"&&!focus)floor.train(ctx);
     if(!story.arriving())list.push({ k: player.y, pl: true });
     list.sort((a, b) => a.k - b.k || (a.npc || a.pl ? 1 : 0) - (b.npc || b.pl ? 1 : 0));
@@ -722,6 +805,14 @@
     for (const it of list){
       if(it.truck)story.truck(ctx,t);
       else if(it.actor)floor.drawActor(ctx,it.actor);
+      else if (it.c==="W"&&(ground(it.tx,it.ty+1)||ground(it.tx+1,it.ty)&&!ground(it.tx,it.ty-1)&&grid[it.ty+1]?.[it.tx]!=="W")){
+        // Exterior walls read as a flat roof edge from above: no tall face.
+        const x=it.tx*TS,y=it.ty*TS;
+        ctx.fillStyle="#d9d6cf";ctx.fillRect(x,y,TS,TS);
+        ctx.fillStyle="#efede8";ctx.fillRect(x,y,TS,6);
+        ctx.fillStyle="#c62f35";ctx.fillRect(x,y+TS-9,TS,5);
+        ctx.fillStyle="#8d8a84";ctx.fillRect(x,y+TS-4,TS,4);
+      }
       else if (it.c){
         const o = Tiles.object(it.c, it.tx, it.ty, grid);
         const x = it.tx*TS, y = it.ty*TS;
@@ -739,6 +830,7 @@
           }
         }
       } else if (it.prop){
+        if(it.prop.type==="gasCanopy")continue;
         const img = Tiles.propImage(it.prop.type, it.prop.rotation);
         if (img) ctx.drawImage(img, it.prop.x*TS, (it.prop.y + it.prop.size.h)*TS - img.height);
         if(["foodCourtWest","foodCourtTable"].includes(it.prop.type))
@@ -772,6 +864,8 @@
             friendlySmile:(shift.s.friends[e.name]||0)>=3||look.friendlySmile,
             floorLight:Math.round(Math.sin(t*.42+e.px/160)*4)/4});
         }
+      } else if (it.lot){
+        it.lot.draw(ctx);
       } else if (it.veh){
         Sprites.forklift(ctx, it.veh.px, it.veh.py, it.veh.dir, "back");
         Sprites.forklift(ctx, it.veh.px, it.veh.py, it.veh.dir, "front");
@@ -783,6 +877,12 @@
     ctx.globalAlpha = .35;
     if(!story.arriving())drawPlayer(t);
     ctx.globalAlpha = 1;
+
+    // The gas canopy roof sits above everything on the ground.
+    for(const p of props)if(p.type==="gasCanopy"&&p.x*TS<cx+wide&&(p.x+p.size.w)*TS>cx&&p.y*TS<cy+high&&(p.y+p.size.h)*TS>cy){
+      const under=player.x>p.x*TS&&player.x<(p.x+p.size.w)*TS&&player.y>p.y*TS&&player.y<(p.y+p.size.h+1)*TS;
+      ctx.globalAlpha=under?.55:1;ctx.drawImage(Tiles.propImage("gasCanopy"),p.x*TS,p.y*TS);ctx.globalAlpha=1;
+    }
 
     // 4) hanging signs, talk markers and name tags on top
     (M.signs || []).forEach(sg => {
@@ -830,6 +930,25 @@
     light.addColorStop(0,"#ffefb508");light.addColorStop(1,"#08152945");
     ctx.fillStyle=light;ctx.fillRect(0,0,VW,VH);
     if(!focus)home.sky(ctx,VW,VH,t,outside());
+    // After dark the lot poles, gas canopy and storefront throw warm pools of light.
+    const night=outside()?home.dark():0;
+    if(night>.15&&!focus){
+      // Circles in map coordinates, so a pool never shows a square edge.
+      ctx.save();ctx.scale(zoom,DEPTH*zoom);ctx.translate(-cx,-cy);ctx.globalCompositeOperation="lighter";
+      const pool=(wx,wy,r,a)=>{
+        if(wx+r<cx||wx-r>cx+wide||wy+r<cy||wy-r>cy+high)return;
+        const glow=ctx.createRadialGradient(wx,wy,0,wx,wy,r);
+        glow.addColorStop(0,`rgba(255,226,160,${a})`);glow.addColorStop(.6,`rgba(255,226,160,${a*.35})`);glow.addColorStop(1,"rgba(255,226,160,0)");
+        ctx.fillStyle=glow;ctx.beginPath();ctx.arc(wx,wy,r,0,Math.PI*2);ctx.fill();
+      };
+      for(const p of props){
+        if(p.type==="lightPole")pool((p.x+.5)*TS,(p.y+.5)*TS,7*TS,.55*night);
+        if(p.type==="gasCanopy")for(let i=0;i<4;i++)pool((p.x+5+i*11)*TS,(p.y+8)*TS,9*TS,.5*night);
+      }
+      for(let x=4;x<112;x+=9)pool(x*TS,88.5*TS,5*TS,.32*night);
+      pool(116*TS,85*TS,8*TS,.5*night);
+      ctx.restore();
+    }
   }
 
   function drawPlayer(t){
@@ -864,10 +983,12 @@
     miniBase.width = MW*MINI; miniBase.height = MH*MINI;
     const g = miniBase.getContext("2d");
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++){
-      g.fillStyle = ty>=90?"#515b69":Tiles.MINI[grid[ty][tx]] || "#cdc9c1"; g.fillRect(tx*MINI, ty*MINI, MINI, MINI);
+      const out=ground(tx,ty);
+      g.fillStyle = out===1?"#4c535d":out===2?"#b4b0a6":Tiles.MINI[grid[ty][tx]] || "#cdc9c1"; g.fillRect(tx*MINI, ty*MINI, MINI, MINI);
     }
     props.forEach(p => {
-      g.fillStyle = p.type==="redCar"?"#b75247":p.type==="blueCar"?"#75a6ce":p.type==="checkoutLane"?"#b94339":p.type==="cartCorral"?"#607e84":p.type==="foodCourtTable"?"#358480":p.type === "employeeLocker" ? "#8d9598" : p.type === "refrigeratedShelf" ? "#246bdf" : p.type === "groceryShelf" ? "#ff920d" : "#f2b33d";
+      if(p.type==="gasCanopy"){g.fillStyle="#e3183755";g.fillRect(p.x*MINI,p.y*MINI,p.size.w*MINI,p.size.h*MINI);return;}
+      g.fillStyle = p.type.startsWith("car:")?(p.type.split(":")[2]||"#d9dde0"):p.type==="oakIsland"?"#4f7a45":p.type==="lightPole"?"#4c535d":p.type==="redCar"?"#b75247":p.type==="blueCar"?"#75a6ce":p.type==="checkoutLane"?"#b94339":p.type==="cartCorral"?"#607e84":p.type==="foodCourtTable"?"#358480":p.type === "employeeLocker" ? "#8d9598" : p.type === "refrigeratedShelf" ? "#246bdf" : p.type === "groceryShelf" ? "#ff920d" : "#f2b33d";
       g.fillRect(p.x*MINI, p.y*MINI, p.size.w*MINI, p.size.h*MINI);
     });
   }
@@ -923,6 +1044,7 @@
     state = s;
     $("titleScreen").hidden = s !== "title";
     $("phone").hidden=s!=="phone";
+    $("foodCourt").hidden=s!=="foodCourt";
     $("dashKeys").hidden=s!=="play"||!home.road();
     $("record").hidden=s!=="record";
     $("mapScreen").hidden = s !== "map";
@@ -1021,6 +1143,7 @@
   let throttle=0;
   const shift=createShift({saved:savedProgress?.shift,player,people:npcs,lift:vehicles[0],driving:()=>driving,toast,save:saveProgress});
   const floor=createFloor(shift,player,isSolid);
+  const lotLife=M.lot?createLotLife({lot:M.lot,player,cart:floor.cart,dark:()=>home.dark()}):null;
   const story=shift.story=createStory({shift,people:npcs,playerLook,save:saveProgress,setState,toast});
   // Older saves may contain an entire edited outfit. Keep only the joke.
   delete shift.s.look;
@@ -1048,6 +1171,7 @@
 
   let blush=0,wrist=0,singNote=0,singTime=0;
   const jobs=shift.jobs=createDepartments(shift,player,saveProgress,toast);
+  const foodCourt=createFoodCourt({shift,save:saveProgress,toast,setState});
   const phone=createPhone({shift,home,jobs,radio,save:saveProgress,toast,canvas,setState,look:playerLook});
   phone.watch=()=>{wrist=3;};
   function drawWrist(){
@@ -1187,7 +1311,7 @@
   Game.debug = {
     teleport(x, y){ player.x = (x + .5) * TS; player.y = (y + 1) * TS - 2; cam.x = player.x - VW/2; cam.y = player.y - WORLD_VH/2; },
     where(){ return { x: Math.floor(player.x / TS), y: Math.floor((player.y - 2) / TS) }; },
-    phone, jobs, home, story, shift, floor, render, step, get cold(){ return cold; }, get thought(){ return thought; },
+    phone, foodCourt, jobs, home, story, shift, floor, render, step, lotLife, get state(){ return state; }, get cold(){ return cold; }, get thought(){ return thought; },
     blocked, footprint, move: moveEntity, get vehicles(){ return vehicles; }, get driving(){ return driving; },
     get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, talk: () => action(),
   };

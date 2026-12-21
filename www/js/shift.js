@@ -2,6 +2,7 @@
 window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   const $=id=>document.getElementById(id);
   const touch=matchMedia("(pointer: coarse)").matches;
+  const cash=()=>Number.isInteger(s.cash)?s.cash:s.cash.toFixed(2);
   const s={day:1,job:0,time:0,cash:0,xp:0,energy:100,battery:100,forks:false,
     crashes:0,friends:{},found:false,spill:Math.floor(Math.random()*3),...saved};
   // Apply the opening deposit once, preserving the net of earlier purchases and pay.
@@ -13,7 +14,7 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   }
   const closeFriends=["Borhan","Omar","Carlos"];
   for(const name of closeFriends)s.friends[name]=5;
-  const carts=[[105,95],[96,92],[84,92],[72,98],[59,98],[46,92],[32,98],[112,98],[126,98],[130,90]];
+  const carts=[[99,91],[80,103],[56,104],[125,104],[136,88],[152,78],[171,64],[178,48],[158,33],[136,52]];
   // Previously a single pickup advanced the save to the return step.
   if(s.job===1&&!s.collected){s.job=0;s.collected=[0];}
   s.collected??=[];
@@ -23,7 +24,7 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   const closest=()=>remaining().sort((a,b)=>distance(a)-distance(b))[0];
   const spills=[[96,54],[95,62],[94,70]];
   const jobs=[
-    ["Collect 10 carts",105,95],["Return 10 carts",114,91],
+    ["Collect 10 carts",99,91],["Return 10 carts",114,91],
     ["Talk to Borhan",99,39,"Borhan"],["Mop the spill",...spills[s.spill]],
     ["Talk to Carlos",99,41,"Carlos"],["Lift the water pallet",111,76],
     ["Stock the water shelf",110,63],["Lift the second pallet",111,76],
@@ -91,6 +92,8 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   function greet(n){
     if(n.isStation){s.energy=100;return;}
     const name=n.name;
+    // Amanda is Preston's ex. Talking to her never builds a friendship.
+    if(name==="Amanda"){s.friends[name]=0;if(!s.assignment&&!s.storyOn&&jobs[s.job]?.[3]===name)advance();return;}
     s.friends[name]=Math.min(5,(s.friends[name]||0)+1);
     if(!s.assignment&&!s.storyOn&&jobs[s.job]?.[3]===name)advance();
     else if(s.friends[name]===3)toast(name+" • Check the back of Produce for something golden.");
@@ -119,21 +122,23 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
     if((refresh-=dt)>0)return;
     refresh=.1;
     const minutes=Math.floor(s.minutes);
-    $("count").textContent="D"+s.day+" "+String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0")+"  $"+s.cash;
+    $("count").textContent="D"+s.day+" "+String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0")+"  $"+cash();
     $("energy").value=s.energy;
     const [label,x,y,person]=target();
     $("task").textContent=(person?"TALK":touch?(driving()?"LIFT":"WORK"):"F")+" · "+label+(driving()?" · "+Math.ceil(s.battery)+"% "+(s.forks?"↑":"↓"):"");
     $("work").textContent=s.storyOn||s.assignment?"WORK":s.job<0?"START":driving()?"LIFT":"WORK";
     const g=$("radar").getContext("2d");
-    g.drawImage($("baseMap"),0,0,136,102);
+    g.save();g.scale(136/Game.map.lot.width,102/Game.map.lot.depth);
+    g.drawImage($("baseMap"),0,0,Game.map.lot.width,Game.map.lot.depth);
     g.fillStyle="#16f6ce";
     if(!s.storyOn&&!s.assignment)for(const [a,b] of remaining())g.fillRect(a-2,b-2,4,4);
     for(const [a,b,c] of [[lift.px/32,lift.py/32,"#51ddff"],[x,y,"#ffd131"],[player.x/32,player.y/32,"#ff5345"]]){
       g.fillStyle="#101925";g.fillRect(a-4,b-4,8,8);g.fillStyle=c;g.fillRect(a-3,b-3,6,6);
     }
+    g.restore();
   }
   function card(){
-    return ["PRESTON   /   #0693   /   "+rank(),s.xp+" XP   •   $"+s.cash+"   •   Energy "+Math.ceil(s.energy)+"%",
+    return ["PRESTON   /   #0693   /   "+rank(),s.xp+" XP   •   $"+cash()+"   •   Energy "+Math.ceil(s.energy)+"%",
       "Kit   "+(cartCount()?cartCount()+"/10 carts":s.job===3?"Mop":loaded()?"Water pallet":"Warehouse keys")+(s.found?" + golden pear":""),
       "Forklift "+Math.ceil(s.battery)+"%  •  Charge at (111,72)",
       "Best friends   "+closeFriends.join(" · "),
