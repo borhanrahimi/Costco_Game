@@ -1,4 +1,4 @@
-// sprites.js — draws the people (with real faces), name tags, signs and the angry steam.
+// sprites.js — draws the people (with real faces), name tags and the angry steam.
 // Each person is 24 x 48 pixels, built from the "look" in their character file.
 // Look options: hair, skin, shirt, vest, pants, shoes, cap, tie, apron, stripes,
 //               bald, curly, longHair, glasses, beard, moustache, stubble, badge, eyes, lips
@@ -11,9 +11,25 @@ window.Sprites = (() => {
   const mul = (hex, f) => { const n = parseInt(hex.slice(1), 16); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.min(255, Math.round(v * f + 6)).toString(16).padStart(2, "0")).join(""); };
   const cache = new Map();
 
+  // Heads are drawn 30% larger than the 24 x 48 body so faces read at play zoom.
+  // The finished canvas is 32 x 54 with the feet at (16, 52).
+  const OW = 32, OH = 54, HEAD = 17;
   function build(dir, frame, L){
-    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const detail = 4, art = draw(dir, frame, L, detail), grow = L.headScale ?? 1.3;
+    const c = document.createElement("canvas"); c.width = OW*detail; c.height = OH*detail;
     const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    // Body below the chin, unchanged.
+    g.drawImage(art, 0, HEAD*detail, W*detail, (H-HEAD)*detail, 4*detail, (HEAD+6)*detail, W*detail, (H-HEAD)*detail);
+    // Head and hair, scaled about the chin so the neck still joins the collar.
+    const hw = W*grow, hh = HEAD*grow;
+    g.drawImage(art, 0, 0, W*detail, HEAD*detail, (16-12*grow)*detail, (HEAD+6-hh)*detail, hw*detail, hh*detail);
+    return c;
+  }
+  function draw(dir, frame, L, detail){
+    const c = document.createElement("canvas"); c.width = W*detail; c.height = H*detail;
+    const g = c.getContext("2d");
+    g.scale(detail,detail);
     const flip = dir === "left", side = dir === "left" || dir === "right";
     const r = (x, y, w, h, col) => { if (!col) return; g.fillStyle = col; g.fillRect(flip ? W - x - w : x, y, w, h); };
 
@@ -281,41 +297,132 @@ window.Sprites = (() => {
       }
       if(L.speaking){r(side?15:10,14,4,3,"#642f29");r(side?16:11,16,2,1,"#ed8279");}
     }
+    // Use the extra canvas resolution for eyelids, irises and cheek contours.
+    if(dir!=="up"&&!L.casio&&!L.angryFace){
+      for(const x of side?[16]:[8.5,15.5]){
+        const pupil=x+(side?.5:x<10?.25:-.25);
+        r(x-1.5,10,3,2,skin);
+        if(!L.blink){
+          r(x-1.5,10,3,2,"#fff6ea");
+          // Dark upper lash line and lid crease give the eye a clear shape.
+          r(x-1.75,9.5,3.5,.5,"#2a1f1d");r(x+(x<12&&!side?-1.75:1.25),10,.5,.5,"#2a1f1d");
+          r(x-1.5,9,3,.25,skinD);
+          r(pupil-1,10,2,2,eye);r(pupil-1,11.5,2,.5,shade(eye,.7));
+          r(pupil-.5,10,1,1.5,"#160f10");
+          r(pupil-.5,10,.5,.5,"#fff");r(pupil+.25,11,.25,.25,"rgba(255,255,255,.7)");
+          r(x-1.25,11.75,2.5,.25,"rgba(120,70,60,.35)");
+          if(L.closeUp)r(pupil+.5,11.25,.5,.25,shade(eye,1.8));
+        }else r(x-1.5,11,3,.5,hairD);
+        if(!L.glasses)r(x-1,12,2,.5,skinD);
+      }
+      if(!side){
+        r(11.5,10.5,.5,2.5,skinL);r(11,13,2,.5,skinDD);
+        r(6,12.5,1,1.5,skinL);r(17,12.5,1,1.5,skinD);
+        // Nostrils, side of the nose, lip line and a jaw/chin contour.
+        r(10.75,13,.5,.5,shade(skin,.55));r(12.75,13,.5,.5,shade(skin,.55));r(12.5,11,.5,2,skinD);
+        if(!L.speaking&&!L.friendlySmile&&!L.mischievousGrin&&!L.beard){
+          r(10,14.75,4,.25,shade(lip,.7));r(10.5,15.5,3,.5,shade(lip,1.1));
+        }
+        r(5,13,.5,2.5,skinD);r(18.5,13,.5,2.5,skinDD);
+        r(6,16,1,.5,skinDD);r(17,16,1,.5,skinDD);r(9,16.5,6,.5,skinD);
+      }
+      if(L.speaking){
+        const x=side?15:10;
+        r(x,14,4,.5,"#fff1d8");r(x+.5,16,3,.5,"#ce7369");
+      }
+    }
     if(L.blush&&dir==="down"){r(6,13,3,2,"#de7971");r(15,13,3,2,"#de7971");}
-    if(L.casio){
+    if(L.casio&&dir!=="up"&&!L.angryFace){
+      // Thin stepped rims leave the eyes visible behind the lenses.
+      for(const x of side?[16]:[8.5,15.5]){
+        r(x-2.5,9,5,4,skin);
+        r(x-1.75,8,3.5,.75,hairD);
+        r(x-1.5,8.75,3,.5,outline);r(x-1.5,12.75,3,.5,outline);
+        for(const sign of [-1,1]){
+          r(x+sign*2.25-.25,9.75,.5,2.5,outline);
+          for(const y of [9.25,12.25])r(x+sign*1.75-.25,y,.5,.5,outline);
+        }
+        r(x-1.75,10,3.5,1.75,"#fff5e9");
+        const pupil=x+(side?.5:x<10?.25:-.25);
+        r(pupil-1,9.75,2,2.25,"#71432b");r(pupil-.75,10,1.5,1.75,"#211a19");
+        r(pupil-.5,10,.5,.5,"#fff");r(x-1.5,9.5,.75,.5,"#fff");
+        if(L.blink){r(x-1.75,9.5,3.5,2.75,skin);r(x-1.5,11,3,.5,hairD);}
+      }
+      if(!side){
+        r(11,10,2,1,skin);r(11,10.25,2,.5,outline);
+        r(11.5,11,.5,1.5,skinL);
+        if(!L.speaking){
+          r(9,14,6,2,skin);r(10,15.25,4,.5,"#8c4c3e");
+          for(const x of [9.5,14])r(x,14.75,.5,.5,"#8c4c3e");
+          r(10.75,15.75,2.5,.25,"#d2897b");
+        }
+      }
+    }
+    if(L.western){
+      r(side?8:5,32,side?9:14,1,"#512c1a");
+      if(dir!=="up")r(side?15:11,31.5,2,2,"#d7af61");
+      for(const [x,lift] of side?[[10+sw,0],[11-sw,0]]:[[7,sw>0?1:0],[13,sw<0?1:0]]){
+        r(x,34,1,6,"#567ca5");r(x,39-lift,5,1,"#7792ab");
+        r(x,40-lift,5,4,"#784428");r(x+1,40-lift,1,3,"#bd8051");
+        r(x-1,43-lift,side?9:7,2,"#99582e");r(x-1,44-lift,side?9:7,1,"#35251c");
+        r(x,45-lift,3,1,"#241a19");
+      }
+    }
+    if(L.dressShoes){
+      // Polished suit shoes with a shine on the toe and a dark leather belt.
+      const l1=sw>0?1:0,l2=sw<0?1:0;
+      if(!side){
+        for(const [x,l] of [[6,l1],[13,l2]]){r(x,42-l,6,3,"#0c0c0f");r(x,44-l,6,1,"#2b1d15");r(x+1,42-l,2,1,"#c9d2dc");}
+        r(4,31,16,2,"#1b1714");if(dir==="down")r(11,31,2,2,"#c9b06a");
+      }else{
+        for(const x of [10+sw,11-sw]){r(x,42,7,3,"#0c0c0f");r(x,44,7,1,"#2b1d15");r(x+4,42,2,1,"#c9d2dc");}
+        r(8,31,9,2,"#1b1714");
+      }
+    }
+    if(L.pushingCarts&&side){
+      r(10,21,6,8,shirt);r(12,23,9,4,shirt);
+      r(12,26,9,1,shirtD);r(13,24,7,.5,shirtL);
+      r(20,23,4,4,skin);r(19,23,2,4,"#9ba6b2");r(19,24,2,2,"#303b47");
+    }else if(L.casio){
       const x=side?11+sw*2:dir==="up"?2:19, y=side?29:dir==="up"?29+sw:29-sw;
       r(x-1,y,5,2,"#818a94");r(x,y-1,3,3,"#e1e4e5");r(x,y,3,1,"#334247");
     }
     if(L.peachFuzz&&dir!=="up"){
-      for(const x of side?[16,18]:[10,12,13])r(x,14,1,1,"rgba(83,48,28,.29)");
+      for(const x of side?[16,18]:[10,12,13])r(x,14,.5,.75,"rgba(83,48,28,.42)");
     }
     return c;
   }
 
   // fx, fy = the spot between their feet. dir = "up" | "down" | "left" | "right". frame 0-3 = walk cycle.
   function person(g, fx, fy, dir, frame, L){
-    const key = dir + frame + JSON.stringify(L);
+    // Reflections and display scale do not change the cached drawing.
+    const {floorLight,widthScale,heightScale,...art}=L;
+    const key = dir + frame + JSON.stringify(art);
     let img = cache.get(key);
-    if (!img){ img = build(dir, frame, L); cache.set(key, img); }
+    if (!img){
+      if(cache.size>=320)cache.delete(cache.keys().next().value);
+      img=build(dir,frame,L);cache.set(key,img);
+    }
     const sx=L.widthScale || 1, sy=L.heightScale || 1;
     if(L.floorLight){
       g.save();g.translate(fx,fy);g.scale(sx,sy);
       g.globalAlpha*=.13;
-      g.save();g.transform(1,0,0,-.38,0,0);g.drawImage(img,-12,-46);g.restore();
+      g.save();g.transform(1,0,0,-.38,0,0);g.drawImage(img,-16,-52,OW,OH);g.restore();
       g.globalAlpha*=1.8;g.fillStyle="#102034";
       g.beginPath();g.ellipse(L.floorLight*6,3,12,4,L.floorLight*.3,0,7);g.fill();g.restore();
     }
-    g.drawImage(img, Math.round(fx)-12*sx, Math.round(fy)-46*sy, W*sx, H*sy);
+    g.drawImage(img, Math.round(fx)-16*sx, Math.round(fy)-52*sy, OW*sx, OH*sy);
   }
 
-  function nameTag(g, text, x, y, color = "#d8352a"){
-    g.font = '16px "Silkscreen", monospace'; g.textAlign = "center"; g.textBaseline = "middle";
-    const w = Math.ceil(g.measureText(text).width) + 12, h = 20;
-    const bx = Math.round(x - w/2), by = Math.round(y - h/2);
-    g.fillStyle = "#16171c"; g.fillRect(bx - 2, by - 2, w + 4, h + 4);
-    g.fillStyle = color; g.fillRect(bx, by, w, h);
-    g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(bx, by, w, 2);
-    g.fillStyle = "#ffffff"; g.fillText(text, Math.round(x), by + h/2 + 1);
+  function nameTag(g, text, x, y, color = "rgba(21,32,41,.79)"){
+    g.save();
+    g.font = "600 11px Arial, sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    const w=Math.ceil(g.measureText(text).width)+8;
+    g.fillStyle=color;
+    g.fillRect(Math.round(x-w/2),Math.round(y)-7,w,15);
+    g.fillStyle="#fff";g.fillText(text,Math.round(x),Math.round(y)+1);
+    g.restore();
   }
 
   // Thought bubble: rounded cloud with a trail of little puffs down to the head.
@@ -447,107 +554,24 @@ window.Sprites = (() => {
     R(2, 4, 1, 5, "#72b52f"); R(4, 3, 1, 5, "#72b52f"); R(6, 4, 1, 5, "#72b52f");
   }
 
-  // The famous food court menu board: "HOT DOG + SODA|$1.50" (| starts the second line)
-  function menuBoard(g, text, cx, cy){
-    const [l1, l2] = text.split("|");
-    const w = 330, h = 82, x = Math.round(cx*TS - w/2), y = Math.round(cy*TS - h/2);
-    g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x + 4, y + 6, w, h);
-    g.fillStyle = "#8a5d39"; g.fillRect(x - 4, y - 4, w + 8, h + 8);
-    g.fillStyle = "#f6f4ee"; g.fillRect(x, y, w, h);
-    // Individual red-bordered menu panels: pizza, bakes, sandwich, combo, drinks.
-    const panels = [0, 49, 98, 147, 245, 287, 330];
-    for (let i = 0; i < panels.length - 1; i++){
-      const px = x + panels[i], pw = panels[i + 1] - panels[i];
-      g.fillStyle = "#a91f18"; g.fillRect(px, y, pw, 3); g.fillRect(px, y, 2, h); g.fillRect(px + pw - 2, y, 2, h); g.fillRect(px, y + h - 3, pw, 3);
-      g.fillStyle = i % 2 ? "#8d5d3b" : "#6f432c"; g.fillRect(px + 4, y + 5, pw - 8, 38);
-      g.fillStyle = "#f4d089"; g.fillRect(px + 9, y + 13, pw - 18, 16);
-      g.fillStyle = "#ffffff"; g.fillRect(px + 4, y + 46, pw - 8, 30);
-      g.fillStyle = "#284a78"; g.fillRect(px + 8, y + 52, pw - 16, 3);
+  function rackNumber(g, text, cx, cy){
+    // Coordinates mark the attachment on the rack. Raise the placard
+    // above the stock on a green steel upright, like the warehouse signs.
+    const x=Math.round(cx*TS), y=Math.round(cy*TS)-44;
+    const postX=x+(Number(text)%2?-10:10);
+    g.fillStyle="#3d6454";g.fillRect(postX-2,y+8,5,39);
+    g.fillStyle="#8aaa87";g.fillRect(postX-2,y+8,1,39);
+    for(let bolt=0;bolt<4;bolt++){
+      g.fillStyle="#243f35";g.fillRect(postX,y+14+bolt*8,1,2);
     }
-    // The famous oversized center hot dog combo panel.
-    g.fillStyle = "#ffffff"; g.fillRect(x + 151, y + 4, 90, 72);
-    g.fillStyle = "#a91f18"; g.fillRect(x + 147, y, 98, 3); g.fillRect(x + 147, y, 3, h); g.fillRect(x + 242, y, 3, h); g.fillRect(x + 147, y + h - 3, 98, 3);
-    hotdog(g, x + 157, y + 10, 4);
-    g.textBaseline = "middle"; g.textAlign = "center";
-    g.font = '8px "Silkscreen", monospace'; g.fillStyle = "#20242a"; g.fillText(l1 || "HOT DOG + SODA", x + 196, y + 50);
-    g.font = 'bold 24px "Silkscreen", monospace'; g.fillStyle = "#244b80"; g.fillText(l2 || "$1.50", x + 196, y + 66);
-    g.font = '7px "Silkscreen", monospace'; g.fillStyle = "#ffffff";
-    g.fillText("KIRKLAND", x + 24, y + 10); g.fillText("KIRKLAND", x + 73, y + 10); g.fillText("KIRKLAND", x + 122, y + 10); g.fillText("KIRKLAND", x + 266, y + 10); g.fillText("KIRKLAND", x + 308, y + 10);
+    g.fillStyle="#6d8976";g.fillRect(Math.min(x,postX),y+7,Math.abs(x-postX)+2,3);
+    g.fillStyle="rgba(0,0,0,.2)";g.fillRect(x-14,y-9,31,23);
+    g.fillStyle="#b9c2b7";g.fillRect(x-16,y-12,32,24);
+    g.fillStyle="#fffdf1";g.fillRect(x-15,y-11,30,22);
+    g.font="bold 15px Arial, sans-serif";
+    g.textAlign="center";g.textBaseline="middle";
+    g.fillStyle="#c22d23";g.fillText(text,x,y+1);
   }
 
-  // Hanging signs from the map file. `brand` draws the familiar warehouse wordmark.
-  function sign(g, text, cx, cy, kind = "dept"){
-    if (kind === "menu") return menuBoard(g, text, cx, cy);
-    if (kind === "rackNumber"){
-      // Coordinates mark the attachment on the rack. Raise the placard
-      // above the stock on a green steel upright, like the warehouse signs.
-      const x=Math.round(cx*TS), y=Math.round(cy*TS)-44;
-      const postX=x+(Number(text)%2?-10:10);
-      g.fillStyle="#3d6454";g.fillRect(postX-2,y+8,5,39);
-      g.fillStyle="#8aaa87";g.fillRect(postX-2,y+8,1,39);
-      for(let bolt=0;bolt<4;bolt++){
-        g.fillStyle="#243f35";g.fillRect(postX,y+14+bolt*8,1,2);
-      }
-      g.fillStyle="#6d8976";g.fillRect(Math.min(x,postX),y+7,Math.abs(x-postX)+2,3);
-      g.fillStyle="rgba(0,0,0,.2)";g.fillRect(x-14,y-9,31,23);
-      g.fillStyle="#b9c2b7";g.fillRect(x-16,y-12,32,24);
-      g.fillStyle="#fffdf1";g.fillRect(x-15,y-11,30,22);
-      g.font="bold 15px Arial, sans-serif";
-      g.textAlign="center";g.textBaseline="middle";
-      g.fillStyle="#c22d23";g.fillText(text,x,y+1);
-      return;
-    }
-    if (kind === "brand"){
-      const x=Math.round(cx*TS-96), y=Math.round(cy*TS-36);
-      g.fillStyle="rgba(25,29,27,.25)"; g.fillRect(x+4,y+5,192,72);
-      g.fillStyle="#f1f1ec"; g.fillRect(x,y,192,72);
-      for(let xx=x+3;xx<x+192;xx+=8){
-        g.fillStyle="#c7ccc7"; g.fillRect(xx,y,1,72);
-        g.fillStyle="#ffffff"; g.fillRect(xx+1,y,1,72);
-      }
-      g.textAlign="center"; g.textBaseline="middle";
-      g.font="bold italic 34px Arial, sans-serif"; g.fillStyle="#c92530"; g.fillText("COSTCO",x+96,y+27);
-      g.font="bold italic 15px Arial, sans-serif"; g.fillStyle="#27538c"; g.fillText("WHOLESALE",x+110,y+51);
-      for(let yy=y+44;yy<y+57;yy+=5) g.fillRect(x+20,yy,32,3);
-      return;
-    }
-    if (kind === "entrance"){
-      g.font='bold 12px Arial, sans-serif'; g.textBaseline="middle"; g.textAlign="center";
-      const w=g.measureText(text).width+12, x=cx*TS-w/2, y=cy*TS-8;
-      g.fillStyle="#eae5d7"; g.fillRect(x,y,w,16);
-      g.fillStyle="#a82a30"; g.fillText(text,cx*TS,y+8);
-      return;
-    }
-    if(kind==="selfCheckout"){
-      g.save();g.translate(cx*TS,cy*TS);
-      g.fillStyle="#771f28";g.fillRect(-76,-8,152,18);
-      g.fillStyle="#c42532";g.fillRect(-75,-7,150,15);
-      g.font="bold 13px Arial";g.textAlign="center";g.textBaseline="middle";
-      g.fillStyle="#fff";g.fillText("SELF CHECKOUT",0,1);
-      for(const x of [-66,59]){g.fillRect(x+3,-4,2,7);g.fillRect(x+1,1,6,2);g.fillRect(x+2,3,4,2);}
-      g.restore();return;
-    }
-    g.font = kind === "brand" ? 'bold italic 22px "Silkscreen", monospace' : '16px "Silkscreen", monospace';
-    g.textBaseline = "middle"; g.textAlign = "center";
-    const w = Math.ceil(g.measureText(text).width) + (kind === "aisle" || kind === "lane" ? 10 : 16), h = 22;
-    const x = Math.round(cx*TS - w/2), y = Math.round(cy*TS - h/2);
-    const bg = { brand:"#f5f4ef", dept:"#c0392b", bakery:"#c82027", produce:"#c82027", optical:"#d51f2a", deli:"#f4f3ee", meat:"#f4f3ee", selfCheckout:"#c52327", aisle:"#2c5ea8", lane:"#b3261e", door:"#1f6b3a", tire:"#c82027", room:"#4a505c" }[kind] || "#c0392b";
-    g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x + 3, y + 5, w, h);
-    g.fillStyle = "#16171c"; g.fillRect(x - 2, y - 2, w + 4, h + 4);
-    g.fillStyle = bg; g.fillRect(x, y, w, h);
-    g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(x, y, w, 2);
-    g.fillStyle = kind === "brand" ? "#d52b1e" : (kind === "deli" || kind === "meat") ? "#292d31" : "#ffffff";
-    g.fillText(text, x + w/2, y + h/2 + 1);
-    if (kind === "meat"){
-      // Blue/red USDA-style shields flanking the department name.
-      g.fillStyle = "#244b80"; g.fillRect(x + 4, y + 4, 8, 14); g.fillRect(x + w - 12, y + 4, 8, 14);
-      g.fillStyle = "#c82027"; g.fillRect(x + 4, y + 9, 8, 4); g.fillRect(x + w - 12, y + 9, 8, 4);
-    }
-    if (kind === "brand"){
-      g.fillStyle = "#1769aa";
-      g.fillRect(x + 8, y + h - 4, w - 16, 2);
-    }
-  }
-
-  return { person, nameTag, thought, forklift, steam, sign, hotdog, energyDrink, W, H };
+  return { person, nameTag, thought, forklift, steam, rackNumber, hotdog, energyDrink, W, H };
 })();

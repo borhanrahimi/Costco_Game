@@ -32,13 +32,22 @@ Game.setPlayer({
 
   // Random things he thinks to himself while walking around. One pops up
   // over his head every 8–18 seconds. Add or change lines freely.
-  thoughts: [
-    "I could really go for a torta right now...",
-    "Chulo! :(",
-    "Where is Liset ? ",
-    "I look sexy! Yeah baby!",
-    "Do I smell like fish? ...nah.",
-    "I'm gonna lift 90 lbs today. I can feel it.",
-    "Bald Nigga",
-  ],
+ thoughts: [
+  "I could really go for a torta right now...",
+  "Chula! :(",
+  "Where's Liset?",
+  "Damn, I look sexy today! Yeah, baby!",
+  "Do I smell like fish? ...nah.",
+  "I'm gonna hit 90 lbs on incline today.",
+  "Where's that bald motherfucker?",
+  "When's the next YoungLA drop?",
+  "I need another pump cover.",
+  "Should I buy more YoungLA or save money? YoungLA.",
+  "I'm too pretty to be pushing carts.",
+  "My Casio looks expensive. Thanks, Borhan.",
+  "I wonder if Nick hit chest today.",
+  "Let me go piss Carlos off.",
+  "I'm just a princess with a forklift license.",
+  "One more torta won't hurt.",
+],
 });

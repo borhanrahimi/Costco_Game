@@ -15,18 +15,23 @@ Game.addCharacter({
   },
   voice: { pitch: 230, wave: "sawtooth" },
   randomCalloutConversation: true,
-  conversation: [
-    { who: "Erik", text: "Get back to work, kidss!" },
-  ],
-  // Short catchphrases documented in archived White House remarks.
-  // https://trumpwhitehouse.archives.gov/briefings-statements/remarks-president-trump-american-veterans-amvets-75th-national-convention-louisville-ky/
-  // https://www.govinfo.gov/content/pkg/DCPD-201900041/pdf/DCPD-201900041.pdf
-  callouts: [
-    "Get back to work, kidss!",
-    "You're fired!",
-    "Believe me.",
-    "Make America great again!",
-  ],
+
+conversation: [
+  { who: "Erik", text: "Get back to work, kidsss!" },
+],
+
+callouts: [
+  "Get back to work, kidsss!",
+  "You're fired!",
+  "Nobody runs the front end better than me. Believe me.",
+  "Make Costco great again!",
+  "These lines are a disaster. A total disaster!",
+  "Preston! Less talking, more working! No more tortas!",
+  "Borhan! Stop talking to Carlos!",
+  "Omar! Where the hell are you going?",
+  "Who's running this register? Unbelievable!",
+  "We have the best cashiers. Absolutely tremendous. Beautiful cashiers!",
+],
   nameTag: true,
   wander: true,
   patrol: [{x:96,y:51},{x:96,y:45}],

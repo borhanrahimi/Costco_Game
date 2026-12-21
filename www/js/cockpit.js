@@ -1,6 +1,6 @@
 // Windshield and interior share a virtual dashboard coordinate system.
 // Roadside objects are projected from their distance ahead of the cab.
-window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
+window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music,look={}) => {
   g.save();
   const unit=Math.min(w/450,h/350),W=w/unit,H=h/unit;
   g.scale(unit,unit);
@@ -40,7 +40,15 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
   }
   // A compressed San Antonio skyline beyond the oak-lined north side.
   g.save();g.translate(vanish+Math.sin(dist/1250)*6,horizon);
-  const farScale=p.toHome ? .58 : .84;
+  const north=p.toHome||p.dest===7||p.dest===8;
+  if(north){
+    for(let j=0;j<3;j++)for(let x=-380;x<380;x+=4){
+      const y=37-j*10+9*Math.sin(x/68+j*3)+4*Math.sin(x/22+j);
+      rect(x,-y,5,y+1,["#729193","#54786b","#42654b"][j]);
+      if(j===2)dot(x,-y,3+2*Math.sin(x*17),"#42654b");
+    }
+  }
+  const farScale=north ? .25 : ([4,5].includes(p.dest) ? .84+dist/7400 : .54);
   g.scale(farScale,farScale);
   for(let i=-13;i<=13;i++){
     const height=16+Math.floor(17*(Math.sin(i*14)+1));
@@ -62,10 +70,37 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
   dot(63,-125,1.4,"#e06c42");
   g.restore();
   rect(0,horizon,W,depth+16,"#8c9e5e");
-  band(-205,205,"#cec9ad");band(-188,188,rain>1?"#414e5e":"#555961");
-  for(const side of [-178,178])band(side-2,side+2,"#f2f0d9");
-  for(const side of [-4,4])band(side-1.7,side+1.7,"#edbf53");
-  if(rain>1)band(32,125,"#a7c2d129");
+  // Draw the same curved projection for the surface, lane edges and road furniture.
+  const freeway=[3,4,5,7,8].includes(p.dest);
+  const surface=grad(horizon,dash,rain>1?"#778391":"#898a88",rain>1?"#293641":"#42464d");
+  const strip=(l,r,c)=>{
+    g.fillStyle=c;g.beginPath();
+    for(let i=0;i<=22;i++)g.lineTo(...pt(i/20,l));
+    for(let i=22;i>=0;i--)g.lineTo(...pt(i/20,r));
+    g.closePath();g.fill();
+  };
+  strip(-205,205,"#b7ab97");strip(-188,188,surface);
+  for(const side of [-178,178])strip(side-2,side+2,"#f2f0d9");
+  if(freeway){
+    strip(-12,12,"#494f54");strip(-9,9,"#aba999");strip(-5,1,"#dbd7c6");
+  }
+  for(const side of freeway?[-14,14]:[-4,4])strip(side-1.7,side+1.7,"#edbf53");
+  for(const side of [-108,-63,55,101])strip(side-7,side+7,rain>1?"#e9f5ff14":"#1917150d");
+  for(let j=0;j<105;j++){
+    const z=(j*71+5000-dist)%500,k=92/(z+40);
+    if(k>1.08)continue;
+    const x=j*131%333-166;
+    band(x,x+1+j%7,j%2?"#ffffff20":"#00000020",k,92/(z+41));
+  }
+  for(let i=0;i<15;i++){
+    const z=(i*65+3900-dist)%975;
+    const k=Math.min(1.1,92/(z+40)),end=92/(z+61);
+    if(freeway)for(const side of [-126,126])band(side-2,side+2,"#f9f6e8",end,k);
+    if(z<44)continue;
+    const [x,y]=pt(k,0);
+    rect(x-2*k,y,4*k,2*k,"#fff19a");
+  }
+  if(rain>1)strip(32,125,"#a7c2d129");
   const start=Math.floor(dist/70);
   for(let i=start+21;i>=start;i--){
     const z=(i+1)*70-dist;
@@ -83,6 +118,15 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
       // Leave a clear approach to the green direction signs.
       if(side===1&&i%11>=3&&i%11<=5){
         rect(-12,-10,27,10,"#747e41");
+      }else if(freeway&&i%5===1){
+        rect(-80,-72,160,72,"#b1a68e");
+        rect(-84,-78,168,9,"#776d5f");
+        rect(-74,-58,148,5,"#d3c49e");
+        for(let j=0;j<6;j++){
+          rect(-72+j*25,-48,20,39,grad(-48,-9,"#7293a3","#273f50"));
+          rect(-72+j*25,-24,20,1,"#a5b5bb");
+        }
+        rect(-83,-51,166,6,"#325548");
       }else if((i+(side===1?2:0))%5===1){
         // Limestone residences with terracotta roof tiles.
         rect(-65,-74,130,74,"#dac5a3");
@@ -114,12 +158,32 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
       }
       if(side===1&&i%11===5){
         rect(-13,-103,6,103,"#6d7779");rect(-114,-145,224,66,"#f6f3df");rect(-111,-142,218,60,"#13694f");
-        rect(-104,-136,54,48,"#faf6e9");label("LOOP",-77,-124,12,"#162d39");label("1604",-77,-103,20,"#162d39");
-        label(p.toHome?"Stone Oak":"San Antonio",29,-120,21,"#ffffff");
-        label(p.toHome?"Parkway ↑":"North Loop ↑",29,-97,15,"#f5f9e7");
+        const us=[5,7,8].includes(p.dest);
+        rect(-104,-136,54,48,"#faf6e9");label(us?"US":"LOOP",-77,-124,12,"#162d39");label(us?"281":"1604",-77,-103,20,"#162d39");
+        label(["Sonterra","Stone Oak","","Loop 1604","","River Walk","Frontage","TPC Pkwy","Evans Rd"][p.dest],29,-120,21,"#ffffff");
+        label(p.dest===8?"LA Fitness ↑":p.dest===7?"In-N-Out ↑":p.toHome?"Parkway ↑":us?"South ↑":"Next exit ↑",29,-97,15,"#f5f9e7");
       }
       g.restore();
     }
+  }
+  // Frontage-road underpass. Its shadow moves over the cab as the truck passes.
+  const bridge=2150-dist;
+  if(freeway&&bridge>0&&bridge<1200){
+    const k=92/(bridge+18),[x,y]=pt(k,0);
+    g.save();g.translate(x,y);g.scale(k,k);
+    poly("#12192447",-212,0,210,0,260,41,-260,41);
+    for(const side of [-1,1]){
+      rect(225*side-13,-125,26,125,"#867e71");
+      rect(225*side-13,-125,12,125,"#c7bbab");
+      rect(225*side-24,-125,48,23,"#a99c8a");
+    }
+    rect(-1500,-169,3000,51,grad(-169,-118,"#ded4c6","#746d66"));
+    for(let j=-50;j<51;j++)rect(j*28,-167,20,7,"#655f59");
+    rect(-1500,-128,3000,12,"#4e4d49");
+    rect(-26,-166,206,43,"#f3f3dd");rect(-23,-163,200,37,"#126447");
+    label(p.dest===8||p.dest===7?"US 281 NORTH":"LOOP 1604",77,-152,14,"#fff");
+    label(p.dest===8?"Evans Rd ↗":p.dest===7?"TPC Pkwy ↑":City.stops[p.dest]+" ↑",77,-136,12,"#fff");
+    g.restore();
   }
   City.roadside(g,p,pt,rect,poly,line,dot,label);
   // Oncoming traffic passes on the opposite side of the centerline.
@@ -139,6 +203,7 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
     rect(center-53,horizon-34,106,27,"#214b5d");
     label(City.stops[p.dest],center,horizon-20,12,"#fff");
   }
+  if(freeway&&bridge<0&&bridge>-95)rect(0,0,W,dash,"#0b122349");
   sky(g,W,dash,t,true);
   if(dark>.15||rain>1)poly("#fff0af30",mid-184,dash,mid-72,horizon+26,mid+75,horizon+26,mid+180,dash);
   // Hood, windshield seals and rain sweep.
@@ -217,10 +282,21 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
     dot(x,145,15,"#849295");dot(x,145,12,"#20262e");
     line(x,135,x,139,2,"#dce5eb");
   }
+  for(let i=-285;i<350;i+=6)rect(i,31,3,.8,"#c0c6cd77");
+  for(const x of [-185,330]){
+    box(x-28,49,56,77,10,"#899097");box(x-25,52,50,71,9,"#0f141b");
+    for(let j=0;j<8;j++)rect(x-21,60+7*j,42,2,"#4e565e");
+    box(x-9,80,18,5,2,"#9099a4");
+  }
   // Wheel spokes, grips and Preston's striped sleeves and silver watch.
   g.translate(0,115);g.rotate((p.turn||0)*.31+Math.sin(dist/330)*.045);
   g.lineWidth=21;g.strokeStyle="#0b1015";g.beginPath();g.arc(0,0,104,0,7);g.stroke();
   g.lineWidth=13;g.strokeStyle="#313941";g.beginPath();g.arc(0,0,104,0,7);g.stroke();
+  g.lineWidth=1.1;g.strokeStyle="#a1a4a8";g.beginPath();
+  for(let j=0;j<110;j++){
+    const a=j*Math.PI/55;g.moveTo(99*Math.cos(a),99*Math.sin(a));g.lineTo(99*Math.cos(a+.024),99*Math.sin(a+.024));
+  }
+  g.stroke();
   poly("#858f94",-105,-14,105,-14,85,14,27,31,14,103,-14,103,-27,31,-85,14);
   box(-93,-16,186,28,8,"#222b32");
   box(-46,-28,92,63,20,"#121a20");box(-42,-25,84,54,16,"#273039");
@@ -233,7 +309,7 @@ window.drawTacomaCab = (g,w,h,t,p,clock,dark,rain,sky,music) => {
     poly("#c59272",-12,0,12,-3,44,58,13,75);
     box(-16,-20,35,46,12,"#dca987");box(-21,-11,13,27,6,"#e5b794");
     for(let i=0;i<3;i++)line(6,-10+i*8,18,-9+i*8,1,"#b47d5f");
-    g.rotate(-.38);rect(-14,51,39,400,"#cf978b");for(let i=0;i<4;i++)rect(-11+i*10,51,2,400,"#f4cdc1");
+    g.rotate(-.38);rect(-14,51,39,400,look.shirt||"#cf978b");if(look.stripes)for(let i=0;i<4;i++)rect(-11+i*10,51,2,400,"#f4cdc1");
     if(side<0){
       rect(-14,32,36,14,"#b2bbc1");box(-9,28,25,22,4,"#e4e8ea");rect(-6,31,19,16,"#16242c");rect(-4,35,15,9,"#a9bdac");
     }

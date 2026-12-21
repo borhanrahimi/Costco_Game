@@ -2,19 +2,25 @@
 
 A top-down pixel game where Preston, a forklift driver, walks the whole warehouse and talks to everyone on shift. Built with plain HTML, CSS and JavaScript so it runs in a browser, on an iPhone home screen, or as a real iOS app.
 
+## Project guide
+
+- [Decisions and roadmap](docs/roadmap.md) records character details, design choices and proposed work for registers, Membership and new employees.
+- [Gameplay development](docs/gameplay.md) covers map edits, food orders and testing.
+- [Add a new character](#add-a-new-character) explains how to place an employee and write dialogue.
+
 ## Play it on your computer
 
 Open `www/index.html` in Chrome or Safari (double-click it). Arrow keys or WASD to walk, Space to talk, M for the map.
 
-To serve the current files from this project, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory www` and open [the game](http://127.0.0.1:8000). If that server is already running, just refresh. Use the same browser and address to keep your save.
+To serve the current files from this project, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory www` and open [the game](http://127.0.0.1:8000). If port 8000 is busy, use `python3 -m http.server 8001 --bind 127.0.0.1 --directory www` and open [port 8001](http://127.0.0.1:8001). Use the same browser and address to keep your save.
 
 ### Christmas in July
 
-Choose **Christmas in July** on the title screen or **ID → July story** during play. Preston drives his lifted gray Tacoma to work with Lou’s Christmas tree in the bed. Follow the gold marker to meet Lou in the south lot. Use **F / WORK** at marked locations, **Space / TALK** with employees, and **Continue** during scenes. The regular checklist pauses until the story ends or you pause it from ID. The first completion earns $30 and 75 XP.
+Choose **Christmas in July** on the title screen or **ID → July story** during play. Preston drives his lifted gray Toyota Tacoma to work with Lou’s Christmas tree in the bed. Follow the gold marker to meet Lou by the Tacoma in the south lot. Use **F / WORK** at marked locations, **Space / TALK** with employees, and **Continue** during scenes. The regular checklist pauses until the story ends or you pause it from ID. The first completion earns $30 and 75 XP.
 
 ### Stone Oak and the Tacoma
 
-Choose **Stone Oak • Home** on the title screen. Walk to the bed to sleep until 7 AM or the kitchen to eat. Use **Space / USE** at the exit and beside the Tacoma. Both trips use a driver’s-eye view. Hold **W / ↑** to accelerate, **S / ↓** to brake, **A / D** to steer and **Space** to honk. On a touchscreen, drag up to drive, down to brake and sideways to steer. To leave work, stand beside the Tacoma in the south lot and use **Space / DRIVE**. Your shift pauses while away.
+Choose **Stone Oak • Home** on the title screen. Walk to the bed to sleep until 7 AM or the kitchen to eat. Use **Space / USE** at the exit and beside the Tacoma. Both trips use a driver’s-eye view from the cab. Hold **W / ↑** to accelerate, **S / ↓** to brake, **A / D** to steer and **Space** to honk. On a touchscreen, drag up to drive, down to brake and sideways to steer. To leave work, stand beside the Tacoma (parked nose-in by the exit crosswalk, next to Omar’s gray Volkswagen Jetta, Carlos’s black Jeep Gladiator Mojave and Borhan’s white 2013 Altima) and use **Space / DRIVE**. Your shift pauses while away.
 
 Open **ID → Preston** to see the Casio A168 Borhan gave him. The only appearance option adds three faint mustache hairs. The clock follows game time. Use **ID → Weather** to cycle through automatic weather, clear skies, rain and storms. **H** or **ID → Hide HUD** hides the interface. Press **H** again or tap the small circle to restore it. Zoom the warehouse with the mouse wheel, **+ / −**, or the zoom buttons under **ID**.
 
@@ -28,16 +34,33 @@ Open **ID**, cycle **Preset** to the artist or mix you want, then choose **Add m
 
 Open **PHONE / P** while playing. The game pauses while you use the phone. **P** or **Esc** closes it.
 
-- **GPS** sets a destination for the Tacoma. The map represents a fictional network of short San Antonio drives and walking areas. Pick Stone Oak, the warehouse, Blanco Road, Loop 1604, Downtown, the River Walk or Whataburger. At the River Walk, use the sign to leave. At the drive-through, hold right until the truck reaches the window, order with Space, then pull forward.
-- **Z / X** signal left or right. Signal near the first light for Blanco Road or Loop 1604 and near the second for Downtown or the River Walk. Unsignaled junctions keep the GPS destination. The Tacoma slows automatically for red lights, construction and traffic.
-- **V** switches between drive and reverse. Use the up arrow in reverse to back up. Manual parking is optional under GPS. Align the yellow mark with the green zone using left/right, stop and press Space or PARK.
+- **GPS** sets a destination for the Tacoma. Tap a pin or select a stop to trace the route. The map compresses San Antonio into short drives and walking areas. Pick Stone Oak, Sonterra Park Costco, Loop 1604, the River Walk, Whataburger or In-N-Out on US 281 south of TPC Parkway. Roads and prices are simplified for gameplay. At the River Walk, use the sign to leave. At the drive-through, hold right until the car reaches the window, order with Space or USE, then pull forward.
+- At **In-N-Out**, press **Space / USE** before pulling forward to go inside. Order at the left counter, pick up the numbered ticket on the right and eat at either booth. Preston’s usual costs $19 in the game and includes two Protein Style cheeseburgers, one Animal Style burger and a Double-Double.
+- **LA Fitness** is on US 281 at Evans Road. Use the treadmill, weights and bike in order. Each interaction advances the clock. **Phone → Schedule** tracks sessions and minutes. Walk to the bottom exit and use it to drive away.
+- **Wardrobe & watch** on the title screen or **ID → Wardrobe** during play lets you preview and save pink stripes, a black shirt with jeans and cowboy boots, a navy polo with khakis, or gym clothes. Automatic rotation uses the western outfit on shift days 2, 5, 8 and so on.
+- **Bank** starts with a $10,000 in-game deposit. Older saves receive it once on top of the previous balance.
+- **Messages → Best friends** opens his group chat with Borhan, Omar and Carlos. Send **Usual after work?** to meet them in the left booth at In-N-Out.
+- **Z / X** signal left or right. Signal near the first light (Sonterra Blvd) for Costco or Loop 1604 and near the second (TPC Pkwy) for In-N-Out or the River Walk. Unsignaled junctions keep the GPS destination. The Tacoma slows automatically for red lights, construction and traffic.
+- **V** switches between drive and reverse. Use the up arrow in reverse to back up. Manual parking at Costco is optional under GPS. Align the yellow mark with the green zone using left/right, stop and press Space or PARK.
 - **Messages** has local, scripted quick replies and a coworker group. **Bank** lists in-game earnings and purchases. **Schedule** shows suggested daily coverage. **Camera** captures the game canvas. **Gallery** stores up to 12 photos in the current browser.
 - **Music** controls the simulated Bluetooth player and wordless sing-along. **T** checks the Casio. Approach the mirror between the bed and TV at home to inspect Preston’s mustache.
-- **Jobs** selects a warehouse assignment. Walk to the marker and press **F / WORK**. Choose groceries to scan, prepare a recipe, check cards or compare receipts. At receiving, pick up and drop off pallets at the markers. Drive the scrubber over all five spills. **Space / TALK** scans Preston’s badge outside the break room and office. Each job earns $8 and 15 XP. Return to the shift list in Jobs to cancel an assignment.
+- **Jobs** selects a warehouse assignment. Walk to the marker and press **F / WORK**. Choose groceries to scan, prepare a recipe, check cards or compare receipts. In Receiving, match manifests to scanned deliveries before staging pallets. Tire Center uses the service desk, racks and bay 2. Membership covers photo checks, renewals and lost cards. Bakery, Produce, Deli, Dairy and Electronics offer short assignments too. Drive the scrubber over all five spills. **Space / TALK** scans Preston’s badge outside the break room and office. Each job earns $8 and 15 XP. Return to the shift list in Jobs to cancel an assignment.
+
+### Take a break with the guys
+
+[Watch the break-room scene](docs/break-room.gif) · 53 seconds
+
+Choose **Map → Warehouse → Break room**. Use **Space / Talk** at the staff door to scan Preston’s badge. Walk beside either round table in the break room and press **Space** or tap **Sit**. Borhan, Carlos and Omar join Preston. The scene plays automatically and pauses the warehouse. Press **Space / Next** to advance, or **Esc / Leave** to return to your shift. You can replay it at either table.
+
+The **Staff break room** job also plays the scene when you finish the break at the table with **Work**. Sitting on your own gives no extra paycheck.
+
+### Finding a department
+
+Press **M** or tap **MAP** and choose **Warehouse**. Pick a destination under **Walking directions**. The turquoise line previews your route. Choose **Back to work** and follow the turquoise squares on the floor. The route updates when you change aisles. Select **Walking directions • Off** to clear it. Gold markers still track your shift.
 
 ### Your first shift
 
-Follow the gold marker southwest from the entrance to the cart. Press **F / WORK** beside it, then again at the return. **Space / TALK** starts conversations and boards or exits the truck. **I / ID** pauses play and shows your checklist, gear, rank and friendships. **M / MAP** shows the whole warehouse.
+The south and east lots follow a real Costco layout: back-to-back stall rows, landscaped islands with light poles, cart corrals, a red fire lane along the storefront, accessible stalls by the doors and two more rows of parking in the northeast corner. Open **M / MAP** and select **Parking lot** to see the ten carts. Teal dots mark loose carts and gold marks the nearest one. Press **F / WORK** next to each cart in any order. The nested row slows Preston down as it grows. At 10/10, follow the gold marker to the return and press **F / WORK** again. **Space / TALK** starts conversations and gets in or out of the Tacoma. **I / ID** pauses play and shows your checklist, gear, rank and friendships. **M / MAP** shows the whole warehouse.
 
 Borhan assigns spill cleanup. Carlos needs two pallets moved north to the water shelf. On the forklift, use **F / LIFT** at the pallet and at the shelf. Reverse to pick up the second load. Recharge at the yellow bay and clock out on foot at the office with **F**. Press **F** again for another shift. An empty battery allows slow travel to the charger. Order the $1.50 combo at any food court kiosk with **Space / TALK**. Walk to the pickup window on the left and press it again to collect your food and restore energy. Your ticket survives a reload.
 
@@ -62,7 +85,7 @@ prestons-shift/
 │   └── js/                   ← the game engine (you rarely need to touch it)
 │       ├── core.js           ← shared Game object, outfits, colors
 │       ├── tiles.js          ← how each map letter is drawn
-│       ├── sprites.js        ← how people, name tags and signs are drawn
+│       ├── sprites.js        ← how people and name tags are drawn
 │       ├── sound.js          ← voice blips and sound files
 │       ├── input.js          ← keyboard, joystick, TALK button
 │       └── game.js           ← movement, conversations, camera, menus
@@ -108,7 +131,7 @@ Characters are 24 x 48 pixel sprites with full faces (eyes, eyebrows, nose, mout
 
 ### Special effects
 
-- `nameTag: true`: name floats over their head
+- `nameTag: true` shows a small name near Preston. Use `false` to hide it.
 - `wander: true`: they stroll around a little
 - `angry: true`: they turn red and steam while talking
 
@@ -116,9 +139,14 @@ Characters are 24 x 48 pixel sprites with full faces (eyes, eyebrows, nose, mout
 
 Every employee outfit (`Outfit.staff`, `supervisor`, `manager`, `forklift`, `kitchen`, `pharmacy`) wears a name badge on their chest, and their name shows as a badge in conversations. Add `employeeSince: 2023` to a character file to print "SINCE 2023" on it. Members (`Outfit.member`) don't get one.
 
-## The $1.50 hot dog
+## Food court
 
-`www/stations/food-court.js` is the food court counter. Walk up to it and tap TALK to buy a hot dog + soda. Each one adds to the hot dog counter at the top of the screen and gives Preston a 15-second speed boost. You can change the lines, price and boost in that file. Stations work like characters without a body: copy the file to make another one (and add it to `index.html`).
+1. Choose **Food court kiosk** on the map. At the screens, press **Space** or tap **TALK**.
+2. Select a slice, drink or other item. Tap again for another portion or use **−** to remove one. Review the pictures, quantities and total before paying.
+3. Follow **Order pickup** to the left window. Approach the window and the worker slides your tray forward. Match the ready number to your ticket. Larger orders display three items at a time.
+4. Finish the conversation to collect the order. Only the hot dog and soda combo increases the hot dog count.
+
+See [the developer guide](docs/gameplay.md) for menu artwork, saved tickets, walking directions and regression checks.
 
 ## Faces (portraits)
 
@@ -141,7 +169,7 @@ Preston's was made with `--crop 150,799,879` from `design/preston-photo.jpg`. A 
 
 The game is drawn in a 3/4 view: racks, coolers and counters stand up off the floor, and Preston can walk behind them. Racks fill themselves with different products bay by bay (water, paper towels, cereal, detergent, cans, snacks, coffee, wine, pet food, TVs, cases, diapers). All of that art lives in `www/js/tiles.js`.
 
-The active map is a **136-by-102-tile warehouse and parking lot**. Preston starts near the southeast entrance, with services along the east wall. See [the stability review](docs/stability-review.md) for implemented sections, reference gaps and manual checks.
+The active map is a **192-by-114-tile warehouse and parking lot**. Preston starts near the southeast entrance, with services along the east wall. See [the stability review](docs/stability-review.md) for implemented sections, reference gaps and manual checks.
 
 Open `www/maps/warehouse.js`. Each letter is one square:
 

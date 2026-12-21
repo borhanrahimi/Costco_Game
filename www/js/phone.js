@@ -9,11 +9,15 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
   s.inbox??={};
   const chats={
     "Mama King":[["What's for dinner?","Tacos. Bring Borhan and a bag of ice."],["How's my mustache?","I counted two yesterday. Is the third one new?"],["Heading to work","Love you. Take it easy on 1604."]],
+    "Best friends":[["Usual after work?","Borhan • Two Protein Style, one Animal Style and a Double-Double?","Omar • I’ll grab the booth.","Carlos • You boys better save me a seat."],["Gym tonight?","Omar • Evans Road. I’m in.","Carlos • I’ll meet you after close.","Borhan • I’ll follow you in the Altima."]],
+    Omar:[["LA Fitness?","Meet me on 281. I’ve got the playlist."],["Got a minute?","For you? Always, man. What’s up?"]],
+    Carlos:[["Lunch break?","I know, I know. In-N-Out again. I’ll drive the Gladiator this time."],["Cover me?","Yeah, I’ve got your lane. Go see Borhan."]],
     Borhan:[["Still wearing your watch","Good. Now you can be on time for once."],["Notice anything different?","The mustache is coming in great. All three of them!"],["Need help?","Check Jobs. Receiving needs a pallet jack."]],
-    "Front end • Group":[["Who wants lunch?","Carlos • Two slices for me!","Amanda • I'll meet you at pickup."],["How's checkout?","Borhan • Lane seven needs a hand.","Carlos • Beat my scan time!"],["Off the clock","Amanda • River Walk tonight?","Borhan • I'll bring the crew."]]
+    "Front end • Group":[["Who wants lunch?","Carlos • Two slices for me!","Omar • Save me a hot dog."],["How's checkout?","Borhan • Lane seven needs a hand.","Carlos • Beat my scan time!"],["Off the clock","Borhan • In-N-Out tonight? I'll take the Altima.","Carlos • Gladiator's got room for three."]]
   };
   function send(i){
     const row=chats[chat][i];
+    if(chat==="Best friends"&&i===0)s.meetForBurgers=true;
     s.inbox[chat]=[...(s.inbox[chat]||[]),...row.map((text,j)=>[j===0,text])].slice(-10);
     save();open("Chat");
   }
@@ -46,42 +50,41 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
     if(name==="Home"){
       names.forEach((title,i)=>add("button",["↗","•••","$","▦","✓","♫","◉","▧","◷"][i]+"\n"+title,"appIcon",go(title)));
     }else if(name==="GPS"){
-      const map=add("canvas","","routeMap");map.width=280;map.height=190;
-      const g=map.getContext("2d");
-      g.fillStyle="#153449";g.fillRect(0,0,280,190);
-      const current=p.place==="store"?0:(p.place==="district"||p.place==="window")?p.dest:p.place==="road"?(p.origin??0):1;
-      const dest=s.destination??(home.road()?p.dest:current===0?1:0);
-      g.lineWidth=4;g.strokeStyle="#39677b";
-      for(const [a,b] of [[0,1],[0,2],[2,3],[1,3],[2,4],[4,5],[3,6],[5,6]]){
-        g.beginPath();g.moveTo(...City.points[a]);g.lineTo(...City.points[b]);g.stroke();
+      const map=add("canvas","","routeMap");map.width=900;map.height=810;
+      const current=p.place==="store"?0:["district","window","gym","diner"].includes(p.place)?p.dest:home.road()?(p.origin??0):1;
+      const dest=home.road()?p.dest:s.destination??(current===0?1:0);
+      const roads=SATXMap.draw(map.getContext("2d"),current,dest,home.road()?p.distance/3600:0);
+      const select=i=>{if(i!==current||home.road()){home.navigate(i);open("GPS");}};
+      map.onclick=e=>{
+        const box=map.getBoundingClientRect();
+        const distances=City.points.map(([x,y],i)=>!City.stops[i]?Infinity:Math.hypot(x-(e.clientX-box.left)*300/box.width,y-(e.clientY-box.top)*270/box.height));
+        const nearest=Math.min(...distances);
+        if(nearest<20)select(distances.indexOf(nearest));
+      };
+      const address=dest===8?"21044 US 281 N • Evans Rd":dest===7?"22226 N US 281 • South of TPC Pkwy":dest===0?"Sonterra Park • 1201 N Loop 1604 E":"";
+      note([(home.road()?"Driving • ":"Next drive • ")+City.stops[dest]+(home.road()?" • "+Math.floor(p.distance/36)+"%":""),address,roads].filter(Boolean).join("\n"));
+      button(home.road()?"Back to driving":"Use route • Return to game",close);
+      note("Tap a pin or choose a stop. "+(home.road()?"Signal near a light to change course.":"Get in the Tacoma to drive."));
+      for(const i of [0,1,7,8,3,5,6]){
+        button((i===dest?"✓ ":"↗ ")+City.stops[i]+(i===7?"  ★ Preston’s favorite":"")+(i===current&&!home.road()?" • Here":""),()=>select(i));
       }
-      g.strokeStyle="#ffce66";g.beginPath();g.moveTo(...City.points[current]);g.lineTo(...City.points[dest]);g.stroke();
-      if(home.road()){
-        const [x,y]=City.points[current],[dx,dy]=City.points[dest],f=p.distance/3600;
-        g.fillStyle="#ec6341";g.beginPath();g.arc(x+(dx-x)*f,y+(dy-y)*f,5,0,7);g.fill();
-      }
-      City.points.forEach(([x,y],i)=>{
-        g.fillStyle=i===dest?"#ffcc60":"#eff6fd";g.fillRect(x-4,y-4,8,8);
-        g.textAlign="center";g.font="bold 11px monospace";g.fillText(City.stops[i],x,y+16);
-      });
-      note((home.road()?"Driving to ":"Next drive • ")+City.stops[dest]+(home.road()?" • "+Math.floor(p.distance/36)+"%":"\nUse the Tacoma to start."));
-      note("Signal before a light to turn. First junction • Blanco or Loop 1604. Second • Downtown or River Walk.");
-      button("Parking • "+(s.manualPark?"Manual":"Automatic"),()=>{s.manualPark=!s.manualPark;save();open(name);});
-      City.stops.forEach((stop,i)=>button("↗ "+stop,()=>{home.navigate(i);open("GPS");}));
+      if(dest===0)button("Costco parking • "+(s.manualPark?"Manual":"Automatic"),()=>{s.manualPark=!s.manualPark;save();open(name);});
     }else if(name==="Messages"){
       Object.keys(chats).forEach(n=>button(n,()=>{chat=n;open("Chat");}));
     }else if(name==="Chat"){
       button("‹ Conversations",go("Messages"));
       for(const [me,text] of s.inbox[chat]||[])add("div",text,me?"outgoing":"incoming");
+      if(chat==="Best friends"&&s.meetForBurgers)note("Meet at In-N-Out • Left booth");
       note("Quick replies");
       chats[chat].forEach(([txt],i)=>button(txt,()=>send(i)));
       body.scrollTop=body.scrollHeight;
     }else if(name==="Bank"){
-      add("div","$"+s.cash.toFixed(2),"balance");note("Available balance • Preston");
-      for(const [what,cash] of s.ledger||[])note(what+"    "+(cash<0?"−":"+")+"$"+Math.abs(cash));
+      add("div","$"+s.cash.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),"balance");note("Available balance • Preston");
+      for(const [what,cash] of s.ledger||[])note(what+"    "+(cash<0?"−":"+")+"$"+Math.abs(cash).toLocaleString("en-US",Number.isInteger(cash)?{}:{minimumFractionDigits:2}));
       if(!s.ledger?.length)note("Paychecks appear here after clock-out.");
     }else if(name==="Schedule"){
       note("Day "+s.day+" • "+(s.job<0?"Off duty":"On shift")+"\n"+shift.target()[0]);
+      note("LA Fitness • Evans Rd\n"+s.gym.sessions+" workouts · "+s.gym.minutes+" minutes\n"+s.gym.stage+"/3 stations · "+(s.gym.lastDay?"Last visit day "+s.gym.lastDay:"First workout pending"));
       for(let i=0;i<5;i++)note("Day "+(s.day+i)+"     08:00 – 16:00\n"+["Front end","Receiving","Food court","Merchandising","Membership"][(s.day+i-1)%5]+" coverage");
       note("Suggested coverage. Clock out at the office after your checklist.");
     }else if(name==="Jobs"){
@@ -109,18 +112,29 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
       photos.forEach((url,i)=>{add("img","","snapshot").src=url;button("Delete photo",()=>store(photos.filter((_,j)=>i!==j)));});
     }else if(name==="Casio"){close();api.watch();}
     else if(name==="Drive-through"){
-      note("Whataburger • San Antonio\nPreston’s balance   $"+s.cash);
-      for(const [item,price] of [["Whataburger",6],["Fries",3],["Water",0]]){
+      const favorite=p.dest===7,shop=City.stops[p.dest];
+      note(shop+" • San Antonio\nPreston’s balance   $"+s.cash.toFixed(2));
+      const dine=p.place==="diner";
+      if(dine)$("appName").textContent="Order at counter";
+      const usual="Preston’s usual";
+      if(favorite)note("Preston’s usual • 4 burgers\n2 × Protein Style cheeseburger\n1 × Animal Style burger\n1 × Double-Double");
+      const menu=favorite?[[usual,19],["Double-Double",6],["Protein Style cheeseburger",4],["Animal Style burger",5],["Cheeseburger",4],["Animal Style fries",5],["Chocolate shake",3]]:[["Whataburger",6],["Fries",3]];
+      for(const [item,price] of [...menu,["Water",0]]){
         button(item+"   $"+price,()=>{
-          if(s.cash<price){note("Not enough cash. Water is free.");return;}
-          s.cash-=price;s.energy=Math.min(100,s.energy+(price?55:10));
-          s.ledger??=[];s.ledger.unshift(["Whataburger • "+item,-price]);s.ledger=s.ledger.slice(0,32);
-          p.bag=item;save();close();toast(item+" • Collected at the window");
+          if(s.cash<price){note("Not enough cash. Water is free.");body.scrollTop=body.scrollHeight;return;}
+          s.cash-=price;
+          s.ledger??=[];s.ledger.unshift([shop+" • "+item,-price]);s.ledger=s.ledger.slice(0,32);
+          if(dine){
+            s.orderNumber=(s.orderNumber||0)%99+1;p.ticket=s.orderNumber;p.pending=item;
+          }else{
+            s.energy=Math.min(100,s.energy+(price?55:10));p.bag=item;
+          }
+          save();close();toast(dine?"Order #"+p.ticket+" • Pick up on the right":item+" • Collected at the window");
         });
       }
     }else if(name==="Mirror"){
       const c=add("canvas","","mirror");c.width=24;c.height=21;
-      Sprites.person(c.getContext("2d"),12,46,"down",0,look);
+      Sprites.person(c.getContext("2d"),12,46,"down",0,{...look,headScale:1});
       note(look.peachFuzz?"One. Two. Three. Still a personal best.":"Clean shaven. All three have gone missing.");
       button(look.peachFuzz?"Shave":"Grow three hairs",()=>{look.peachFuzz=s.peachFuzz=!look.peachFuzz;save();open(name);});
     }else if(name==="Station"){

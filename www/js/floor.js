@@ -2,20 +2,23 @@
 window.createFloor = (shift,player,solid) => {
   const paths=new Map(), W=Game.map.tiles[0].length;
   const key=([x,y])=>y*W+x;
-  function path(a,b){
+  function path(a,b,walking=false){
     const start=key(a),end=key(b),id=start+"-"+end;
-    if(paths.has(id))return paths.get(id);
+    if(!walking&&paths.has(id))return paths.get(id);
     const queue=[start],prev=new Map([[start,null]]);
     for(let i=0;i<queue.length&&!prev.has(end);i++){
       for(const n of [queue[i]-1,queue[i]+1,queue[i]-W,queue[i]+W]){
-        if(prev.has(n)||solid(n%W,Math.floor(n/W)))continue;
+        if(Math.abs(n%W-queue[i]%W)>1||prev.has(n)||solid(n%W,Math.floor(n/W)))continue;
         prev.set(n,queue[i]);queue.push(n);
       }
     }
+    if(walking&&!prev.has(end))return [];
     if(!prev.has(end))throw Error("Blocked shopping route "+a+" to "+b);
     const result=[];
     for(let n=end;n!==start;n=prev.get(n))result.push([n%W,Math.floor(n/W)]);
-    paths.set(id,result.reverse());return result;
+    result.reverse();
+    if(!walking)paths.set(id,result);
+    return result;
   }
   const stops=[[38,76],[57,60],[73,42],[77,33],[52,33],[39,40],[96,67],[93,79]];
   const actors=Array.from({length:16},(_,i)=>{
@@ -52,11 +55,39 @@ window.createFloor = (shift,player,solid) => {
       }
     }
   }
-  function cart(g,x,y){
-    g.fillStyle="#283742";g.fillRect(x-10,y-5,5,5);g.fillRect(x+6,y-5,5,5);
-    g.fillStyle="#b9d1d8";g.fillRect(x-12,y-21,24,16);
-    g.fillStyle="#536979";for(let i=-10;i<12;i+=5)g.fillRect(x+i,y-18,3,10);
-    g.fillStyle="#ef4136";g.fillRect(x-14,y-23,28,4);
+  function cart(g,x,y,side=0){
+    g.save();g.translate(Math.round(x),Math.round(y));g.scale(side||1,1);
+    const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+    const line=(x,y,a,b,w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke();};
+    g.fillStyle="#11182755";g.beginPath();g.ellipse(2,1,17,4,0,0,7);g.fill();
+    for(const dx of [-10,10]){
+      r(dx-2,-6,5,7,"#141d29");r(dx,-4,2,2,"#a7afaf");
+      line(dx,-6,dx-3,-24,2,"#e2e7e4");
+    }
+    r(-13,-8,26,2,"#93a8ae");r(-12,-7,24,1,"#354655");
+    r(-13,-23,26,13,"#42586f99");
+    for(let j=-12;j<=12;j+=4)line(j,-23,j*.85,-10,1.3,"#d2dee2");
+    for(let j=-22;j<=-10;j+=4)r(-12,j,25,1,"#d3dde0");
+    r(-14,-24,28,2,"#eff5f6");r(-12,-11,24,2,"#92a8b3");
+    if(side){line(-11,-12,-16,-29,2,"#e7e9ec");r(-20,-30,9,4,"#e22924");r(-11,-23,6,6,"#b02827");}
+    else {r(-9,-23,18,5,"#a73236");r(-14,-27,28,4,"#d6292e");r(-12,-27,24,1,"#ff9b79");}
+    g.restore();
+  }
+  function train(g){
+    const n=shift.cartCount();
+    const dx=player.dir==="left"?-1:player.dir==="right"?1:0;
+    const dy=dx?0:player.dir==="up"?-1:1;
+    // Tighten the spacing on approach to parked cars and the return.
+    const handle=dx?32:20;
+    let length=handle+(n-1)*10;
+    for(let d=10;d<=length;d+=4){
+      if(solid(Math.floor((player.x+dx*d)/32),Math.floor((player.y+dy*d-2)/32))){length=d-4;break;}
+    }
+    for(let j=0;j<n;j++){
+      const i=dy>0?j:n-1-j;
+      const d=Math.min(handle,length)+Math.max(0,length-handle)*i/Math.max(1,n-1);
+      cart(g,player.x+dx*d,player.y+dy*d,dx);
+    }
   }
   function drawActor(g,a){
     const {x,y,dir}=a;
@@ -76,8 +107,9 @@ window.createFloor = (shift,player,solid) => {
   }
   function draw(g,t){
     const s=shift.s;
-    if(!s.storyOn&&s.job===0)cart(g,105*32+16,96*32);
-    if(!s.storyOn&&s.job===1)cart(g,player.x+17,player.y);
+    if(!s.storyOn&&!s.assignment){
+      if(player.dir!=="up")train(g);
+    }
     if(s.job===3&&!s.storyOn){
       const [,x,y]=shift.target();
       g.fillStyle="#458ebacc";g.beginPath();g.ellipse(x*32+16,y*32+16,28,11,0,0,7);g.fill();
@@ -155,7 +187,8 @@ window.createFloor = (shift,player,solid) => {
     }
     g.restore();
   }
-  function foodService(g,p,t,ticket){
+  let activeTicket=null, handoffStart=null;
+  function foodService(g,p,t,ticket,foodCourt){
     g.save();g.translate(p.x*32,p.y*32);
     if(p.type==="foodCourtTable"){
       if(p.y===57||p.x===107){
@@ -170,19 +203,36 @@ window.createFloor = (shift,player,solid) => {
         g.fillStyle="#fff";g.fillRect(53,27,11,3);g.fillRect(58,22,2,5);g.fillRect(55,34,7,3);
       }
     }else{
+      // Start the handoff at the window, even when loading a paid ticket.
+      if(ticket!==activeTicket){activeTicket=ticket;handoffStart=null;}
+      const near=Math.hypot(player.x-(p.x*32+34),player.y-(p.y*32+134))<110;
+      if(ticket&&near&&handoffStart===null)handoffStart=t;
+      const elapsed=handoffStart===null?0:t-handoffStart;
+      const progress=Math.min(1,elapsed/.75);
+      const slide=progress*progress*(3-2*progress);
+      const reach=Math.sin(progress*Math.PI);
       g.save();g.beginPath();g.rect(6,90,57,35);g.clip();
-      Sprites.person(g,34+Math.sin(t*1.6)*6,137,"down",Math.floor(t*3)%4,
+      Sprites.person(g,34+Math.sin(t*1.6)*6*(1-reach),137+reach*4,"down",Math.floor(t*3)%4,
         {...Outfit.kitchen,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"});
       g.restore();
       if(ticket){
         g.fillStyle="#13342d";g.fillRect(5,77,59,14);
         g.fillStyle="#b4ffbe";g.textAlign="center";g.font="bold 10px monospace";
         g.fillText("READY "+ticket,34,88);
-        Sprites.hotdog(g,8,123,1);
-        g.fillStyle="#c12632";g.fillRect(25,116,9,13);g.fillStyle="#fff";g.fillRect(24,115,11,3);
+        const width=((shift.s.tray?.length||1)>1?100:58)*(0.72+0.28*slide);
+        const x=34-width/2,y=92+12*slide-4*reach;
+        g.fillStyle="#271d2255";g.fillRect(x-1,y+4,width+2,width*.7/Math.min(3,shift.s.tray?.length||1));
+        foodCourt.drawTray(g,x,y,width,elapsed);
+        if(progress>0&&progress<1){
+          for(const side of [-1,1]){
+            const hand=34+side*(width/2-1);
+            g.fillStyle="#d6e4eb";g.fillRect(hand-3,y+4,6,8+reach*5);
+            g.fillStyle="#fff";g.fillRect(hand-4,y+9+reach*5,8,6);
+          }
+        }
       }
     }
     g.restore();
   }
-  return {foodService,register,tick,actors,drawActor,draw,forks,line};
+  return {walkingPath:(a,b)=>path(a,b,true),train,foodService,register,tick,actors,drawActor,draw,forks,line,cart};
 };
