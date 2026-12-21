@@ -674,6 +674,7 @@ window.Tiles = (() => {
 
   // ---------- big props (forklift) ----------
   const PROPS = { forklift: { w: 2, h: 3 }, column: { w: 1, h: 1 }, cartCorral: { w: 8, h: 2 } };
+  for (let n = 0; n <= 16; n++) PROPS["cartCorral:" + n] = PROPS.cartCorral;
   Object.assign(PROPS, { stoneColumn: { w:1, h:1 }, bollard: { w:1, h:1 }, canopy: { w:18, h:1 }, tireRack: { w:2, h:2 } });
   PROPS.entranceFacade = { w:34, h:1 };
   PROPS.foodCourtFront = { w:14, h:2 };
@@ -736,6 +737,7 @@ window.Tiles = (() => {
   PROPS.refrigeratedShelf = { w:2, h:24 };
   PROPS.emergencyExit = { w:2, h:1 };
   PROPS.proteinPallet = { w:2, h:2 };
+  for(const type of ["waterPallet","tissuePallet","towelPallet"])PROPS[type]={ w:2, h:2 };
   const wallShelfTypes = ["chipsShelf","sodaShelf","energyShelf","cleaningShelf"];
   for(const type of wallShelfTypes) PROPS[type]={w:3,h:1};
   const medicinePallets = {
@@ -750,7 +752,7 @@ window.Tiles = (() => {
   const propCache = new Map();
   const carPaint={blueCar:"#426791",redCar:"#ab3a38",silverCar:"#a7afb6",pearlCar:"#e4e2db",slateCar:"#424d5c"};
   for(const type of [...Object.keys(carPaint),"oakIsland"])PROPS[type]={w:2,h:4};
-  Object.assign(PROPS,{gasPumps:{w:7,h:1},gasBooth:{w:2,h:2},gasCanopy:{w:42,h:16},gasPriceSign:{w:1,h:1},lightPole:{w:1,h:1}});
+  Object.assign(PROPS,{lightPole:{w:1,h:1}});
   function propImage(type, rotation = 0){
     if(rotation === -90){
       const key=type+":north-up";
@@ -1557,6 +1559,36 @@ window.Tiles = (() => {
         R(5,39,54,1,"rgba(255,255,255,.35)");R(5,58,54,1,"rgba(255,255,255,.35)");
       });
     }
+    if(["waterPallet","tissuePallet","towelPallet"].includes(type)){
+      img=canvas(64,92,(g,R)=>{
+        // Kirkland Signature pallets: shrink-wrapped water cases, bath tissue
+        // and paper towels, each with its white-and-red Kirkland label.
+        R(1,85,62,6,"rgba(0,0,0,.2)");
+        R(2,76,62,10,"#927047");R(2,76,62,3,"#c6a374");
+        for(const x of [5,25,45]){R(x,81,12,4,"#493b2b");R(x,85,12,2,"#b28c59");}
+        if(type==="waterPallet"){
+          // Four layers of 40-bottle cases: clear bottles, blue caps, cardboard trays.
+          for(const y of [12,28,44,60])for(const x of [4,33]){
+            R(x,y,27,16,"#cfe6f2");R(x,y+12,27,4,"#c9a877");
+            for(let dx=1;dx<26;dx+=4){R(x+dx,y+1,3,11,"#a9d3ea");R(x+dx,y,3,2,"#2f6fb8");R(x+dx+1,y+3,1,7,"#e9f6fb");}
+            R(x+3,y+6,21,3,"#f5f5f0");R(x+3,y+6,21,1,"#c8102e");
+          }
+        }else{
+          // Stacked 30-roll packs (tissue) or 12-roll packs (towels).
+          const tall=type==="towelPallet";
+          for(const y of tall?[10,32,54]:[10,26,42,58])for(const x of [4,33]){
+            const h=tall?21:15;
+            R(x,y,27,h,"#f7f7f4");R(x,y,27,2,"#ffffff");R(x+26,y,1,h,"#d9dde0");
+            for(let dx=4;dx<26;dx+=7)R(x+dx,y+2,1,h-3,"#e3e6e8");
+            R(x+2,y+h-7,23,5,tall?"#2a6db0":"#5aa7d8");R(x+2,y+h-7,23,1,"#c8102e");
+          }
+        }
+        R(9,62,46,12,"#f5eedf");R(9,62,46,2,"#c8102e");
+        g.textAlign="center";g.fillStyle="#1d3f72";g.font="bold 6px Arial, sans-serif";
+        g.fillText({waterPallet:"KS WATER 40PK",tissuePallet:"BATH TISSUE",towelPallet:"PAPER TOWELS"}[type],32,71);
+        R(7,12,1,62,"rgba(255,255,255,.35)");R(52,13,2,61,"rgba(255,255,255,.2)");
+      });
+    }
     if(wallShelfTypes.includes(type) || type === "groceryShelf"){
       // Reuse the exact top/front art used by the south-wall R tiles:
       // same height, orange beams, green posts, overstock boxes and pallets.
@@ -2267,18 +2299,32 @@ window.Tiles = (() => {
         }
         g.strokeStyle="#4e585b";g.lineWidth=3;g.beginPath();g.roundRect(14,4,36,20,6);g.stroke();
       });
-    } else if (type === "cartCorral"){
+    } else if (type === "cartCorral" || type.startsWith("cartCorral:")){
+      // A corral of up to 16 carts nested into one another, closed end first.
+      const n = type.includes(":") ? Number(type.split(":")[1]) : 16;
       img = canvas(256, 92, (g, R) => {
         R(5, 82, 246, 6, "rgba(0,0,0,.16)");
-        // Galvanized rails surrounding tightly nested Costco carts.
-        R(2, 10, 4, 72, "#aeb8bd"); R(250, 10, 4, 72, "#aeb8bd");
-        R(2, 10, 252, 3, "#e5eaec");
-        for (let x = 8; x < 246; x += 17){
-          R(x, 20, 15, 42, "#69747a"); R(x + 2, 23, 11, 2, "#c5ced2");
-          for (let y = 28; y < 58; y += 7) R(x + 2, y, 11, 1, "#aeb8bd");
-          R(x, 17, 15, 5, "#c5272f"); R(x + 2, 18, 11, 2, "#ee4950");
-          R(x + 1, 62, 2, 14, "#778187"); R(x + 12, 62, 2, 14, "#778187");
-          R(x - 1, 75, 5, 5, "#23272a"); R(x + 11, 75, 5, 5, "#23272a");
+        // Painted bay and galvanized rails: closed at the left, open at the right.
+        R(6, 14, 244, 66, "rgba(255,255,255,.05)");
+        R(2, 10, 4, 72, "#aeb8bd"); R(2, 10, 252, 3, "#e5eaec"); R(2, 78, 252, 3, "#c9d0d3");
+        R(2, 44, 252, 2, "#bfc7cb");
+        for (let i = 0; i < n; i++){
+          const x = 8 + i * 14;
+          // Basket with wire mesh; each one slides into the one ahead.
+          R(x, 22, 24, 40, "#5f6a70"); R(x + 1, 23, 22, 38, "#79858b");
+          for (let y = 27; y < 60; y += 6) R(x + 2, y, 20, 1, "#b7c1c5");
+          for (let dx = 4; dx < 22; dx += 5) R(x + dx, 24, 1, 36, "#a3adb2");
+          R(x + 3, 25, 17, 8, "#9aa5aa");                        // child-seat flap
+          R(x, 20, 24, 3, "#d5dde0");                            // basket rim
+          R(x - 1, 15, 26, 5, "#c5272f"); R(x + 1, 16, 22, 2, "#ee4950");   // red handle
+          R(x + 2, 62, 20, 3, "#9aa3a8");                        // bottom tray
+          R(x + 2, 62, 2, 13, "#778187"); R(x + 20, 62, 2, 13, "#778187");
+          R(x, 74, 6, 5, "#23272a"); R(x + 18, 74, 6, 5, "#23272a");
+          R(x + 23, 22, 1, 40, "rgba(0,0,0,.18)");               // shade on the nested edge
+        }
+        if (!n){
+          g.fillStyle = "#e9edef"; g.font = "bold 9px Arial"; g.textAlign = "center";
+          g.fillText("CART RETURN", 128, 50);
         }
       });
     }
@@ -2383,51 +2429,6 @@ window.Tiles = (() => {
         g.fillStyle="#5b6266";g.beginPath();g.arc(16,16,3,0,7);g.fill();
         R(4,14,24,4,"#4a5156");R(2,13,7,6,"#353b40");R(23,13,7,6,"#353b40");
         R(3,14,5,4,"#e8eef0");R(24,14,5,4,"#e8eef0");
-      });
-    }
-    if(type==="gasPumps"){
-      // Concrete island, bollards and two dispensers with red Costco trim.
-      img=canvas(224,48,(g,R)=>{
-        R(4,26,216,20,"#1a20283a");R(0,20,220,22,"#c7c3b8");R(0,20,220,3,"#e3dfd4");R(0,39,220,3,"#9a968c");
-        for(const x of [6,208])R(x,16,8,22,"#f2c21b");
-        for(const x of [36,128]){
-          R(x,6,56,32,"#e9ebea");R(x,6,56,4,"#c8322f");R(x+4,14,20,10,"#20323e");R(x+6,16,16,6,"#5cd0a1");
-          R(x+30,14,22,4,"#3b4249");R(x+30,20,22,4,"#3b4249");R(x+30,26,22,4,"#3b4249");
-          R(x-4,22,4,12,"#202528");R(x+56,22,4,12,"#202528");
-          g.font="bold 6px Arial";g.fillStyle="#c8322f";g.textAlign="center";g.fillText("COSTCO",x+28,36);
-        }
-      });
-    }
-    if(type==="gasBooth"){
-      img=canvas(64,72,(g,R)=>{
-        R(4,16,60,56,"#1a20283a");R(0,8,60,58,"#e6e3da");R(0,8,60,6,"#c8322f");R(6,20,48,18,"#7fa9bd");
-        R(8,22,20,3,"#ffffff66");R(22,46,16,20,"#6c7479");
-        g.font="bold 7px Arial";g.fillStyle="#fff";g.textAlign="center";g.fillText("COSTCO",30,14);
-      });
-    }
-    if(type==="gasPriceSign"){
-      img=canvas(64,120,(g,R)=>{
-        R(26,70,12,50,"#6d7174");R(30,112,14,6,"#1a202855");
-        R(2,6,60,70,"#1d2a39");R(4,8,56,16,"#e31837");
-        g.textAlign="center";g.font="bold 9px Arial";g.fillStyle="#fff";g.fillText("COSTCO",32,17);
-        g.font="bold 6px Arial";g.fillText("GASOLINE",32,23);
-        for(const [i,l,v] of [[0,"REG","2.69"],[1,"PREM","3.19"]]){
-          R(6,28+i*22,52,18,"#0b1118");g.font="bold 5px Arial";g.fillStyle="#d7dde2";g.fillText(l,16,40+i*22);
-          g.font="bold 11px monospace";g.fillStyle="#ffb21a";g.fillText(v,40,42+i*22);
-        }
-      });
-    }
-    if(type==="gasCanopy"){
-      // Drawn last, above people and cars: translucent roof, solid fascia.
-      img=canvas(42*32,16*32,(g,R)=>{
-        R(0,0,1344,512,"#f1f2ee30");
-        g.strokeStyle="#ffffff88";g.lineWidth=2;
-        for(let x=96;x<1344;x+=96){g.beginPath();g.moveTo(x,10);g.lineTo(x,502);g.stroke();}
-        R(0,0,1344,10,"#e31837");R(0,502,1344,10,"#e31837");R(0,0,10,512,"#e31837");R(1334,0,10,512,"#e31837");
-        R(0,10,1344,6,"#ffffff");R(0,496,1344,6,"#ffffff");
-        for(const [x,y] of [[80,96],[640,96],[1240,96],[80,416],[640,416],[1240,416]])R(x,y,16,16,"#c9c6bd");
-        g.font="bold italic 40px Arial";g.textAlign="center";g.fillStyle="#e31837";g.fillText("COSTCO",560,62);
-        g.font="bold italic 22px Arial";g.fillStyle="#1d5aa8";g.fillText("GASOLINE",760,60);
       });
     }
     if(type==="oakIsland"){

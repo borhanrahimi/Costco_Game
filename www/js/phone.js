@@ -134,7 +134,7 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
       }
     }else if(name==="Mirror"){
       const c=add("canvas","","mirror");c.width=24;c.height=21;
-      Sprites.person(c.getContext("2d"),12,46,"down",0,look);
+      Sprites.person(c.getContext("2d"),12,46,"down",0,{...look,headScale:1});
       note(look.peachFuzz?"One. Two. Three. Still a personal best.":"Clean shaven. All three have gone missing.");
       button(look.peachFuzz?"Shave":"Grow three hairs",()=>{look.peachFuzz=s.peachFuzz=!look.peachFuzz;save();open(name);});
     }else if(name==="Station"){

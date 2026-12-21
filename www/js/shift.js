@@ -12,16 +12,41 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
     s.ledger??=[];
     s.ledger.push(["Opening deposit",10000]);
   }
+  delete s.friends.Amanda;
   const closeFriends=["Borhan","Omar","Carlos"];
   for(const name of closeFriends)s.friends[name]=5;
-  const carts=[[99,91],[80,103],[56,104],[125,104],[136,88],[152,78],[171,64],[178,48],[158,33],[136,52]];
-  // Previously a single pickup advanced the save to the return step.
-  if(s.job===1&&!s.collected){s.job=0;s.collected=[0];}
-  s.collected??=[];
-  const remaining=()=>s.job===0?carts.filter((_,i)=>!s.collected.includes(i)):[];
-  const cartCount=()=>!s.storyOn&&!s.assignment&&!driving()&&(s.job===0||s.job===1)?s.collected.length:0;
+  // Carts live where they do at a real Costco: members leave them in the
+  // parking-lot corrals, and the front end nests them in rows by the entrance.
+  const CAP=16,lotCorral=p=>p.y>=90||p.x>=141;
+  const corralProps=(window.Game?.map?.props||[]).filter(p=>p.type==="cartCorral");
+  const corrals=corralProps.filter(lotCorral).map(p=>({x:p.x,y:p.y,key:p.x+","+p.y}));
+  const fronts=corralProps.filter(p=>!lotCorral(p));
+  function stockCorrals(){
+    s.corrals??={};
+    corrals.forEach((c,i)=>{s.corrals[c.key]=Math.max(s.corrals[c.key]||0,[5,3,4,2,3][i%5]);});
+  }
+  // Older saves held loose carts collected from fixed spots in the lot.
+  s.carts??=Array.isArray(s.collected)?s.collected.length:0;
+  delete s.collected;
+  stockCorrals();s.frontCarts??=20;
+  const corralCarts=c=>s.corrals[c.key]||0;
+  const remaining=()=>s.job===0?corrals.filter(c=>corralCarts(c)>0).map(c=>[c.x,c.y+4]):[];
+  const cartCount=()=>!s.storyOn&&!s.assignment&&!driving()&&(s.job===0||s.job===1)?s.carts:0;
+  // Stand at the corral's open end, on the drive aisle.
+  const approach=c=>[c.x,c.y+8];
   const distance=([x,y])=>Math.hypot(player.x/32-x-.5,player.y/32-y-.8);
-  const closest=()=>remaining().sort((a,b)=>distance(a)-distance(b))[0];
+  const closest=()=>corrals.filter(c=>corralCarts(c)>0).sort((a,b)=>distance(approach(a))-distance(approach(b)))[0];
+  const carts={
+    corrals,
+    // A member leaving drops a cart in the corral; a member arriving takes one from the front.
+    deposit(c){s.corrals[c.key]=Math.min(CAP,corralCarts(c)+1);},
+    take(){s.frontCarts=Math.max(0,s.frontCarts-1);},
+    count(p){
+      if(lotCorral(p))return s.corrals[p.x+","+p.y]||0;
+      const i=fronts.indexOf(p);
+      return Math.max(0,Math.min(CAP,s.frontCarts-i*CAP));
+    }
+  };
   const spills=[[96,54],[95,62],[94,70]];
   const jobs=[
     ["Collect 10 carts",99,91],["Return 10 carts",114,91],
@@ -38,7 +63,7 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   function target(){
     if(s.storyOn&&api.story?.active())return api.story.target();
     if(s.assignment&&api.jobs)return api.jobs.target();
-    if(s.job===0)return ["Collect carts "+s.collected.length+"/10",...closest()];
+    if(s.job===0){const c=closest();return ["Collect carts "+s.carts+"/10"+(c?" • corral has "+corralCarts(c):""),...(c?approach(c):[114,91])];}
     if(s.job<0)return ["Clock in",player.x/32,player.y/32];
     if(vehicleJob()&&!driving())return ["Board forklift",lift.px/32-.5,lift.py/32-.8,"Lift"];
     const job=jobs[s.job], n=people.find(p=>p.name===job[3]);
@@ -64,7 +89,7 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
     if(s.job<0){
       s.spill=(s.spill+1)%3;
       jobs[3]=["Mop the spill",...spills[s.spill]];
-      s.collected=[];s.job=0;toast("Shift "+s.day+" • Start in the parking lot");save();return;
+      s.carts=0;s.job=0;stockCorrals();toast("Shift "+s.day+" • Bring in the carts from the lot corrals");save();return;
     }
     if(!s.found&&near(40,83)){
       s.found=true;s.cash+=15;s.ledger??=[];s.ledger.unshift(["Golden pear",15]);toast("Golden pear! Mama King • Finally, a vegetable. +$15");save();return;
@@ -80,11 +105,19 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
       }
       s.forks=!s.forks;toast(s.forks?"Forks raised":"Forks lowered");return;
     }
-    if(s.job===0&&near(x,y)){
-      s.collected.push(carts.indexOf(closest()));
-      if(s.collected.length===carts.length)advance();
-      else {Sound.beep(480+s.collected.length*30,.08);save();}
+    if(s.job===0&&near(x,y,2.4)){
+      const c=closest();
+      if(!c){toast("The corrals are empty • Members will bring more carts");return;}
+      const took=Math.min(corralCarts(c),10-s.carts);
+      s.corrals[c.key]-=took;s.carts+=took;
+      if(s.carts>=10)advance();
+      else {Sound.beep(480+s.carts*30,.08);toast("Took "+took+(took===1?" cart":" carts")+" • "+s.carts+"/10");save();}
       return;
+    }
+    if(s.job===1&&near(x,y)){
+      // Nest the returned carts into the rows by the entrance.
+      s.frontCarts=Math.min(CAP*Math.max(1,fronts.length),s.frontCarts+s.carts);s.carts=0;
+      advance();return;
     }
     if(!person&&near(x,y))advance();
     else toast((person?(touch?"TALK • ":"Space / TALK • "):"Follow the gold marker • ")+label);
@@ -96,13 +129,11 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
     if(name==="Amanda"){s.friends[name]=0;if(!s.assignment&&!s.storyOn&&jobs[s.job]?.[3]===name)advance();return;}
     s.friends[name]=Math.min(5,(s.friends[name]||0)+1);
     if(!s.assignment&&!s.storyOn&&jobs[s.job]?.[3]===name)advance();
-    else if(s.friends[name]===3)toast(name+" • Check the back of Produce for something golden.");
   }
   function extra(n){
     const bond=s.friends[n.name]||0;
     if(n.name==="Mama King"&&bond)return "Preston, I brought your dinosaur lunch box. Carlos said to use the loudspeaker.";
     if(n.name==="Carlos"&&s.crashes)return "The shelves are winning, Preston. Want me to draw you a parking spot?";
-    if(bond>=3)return "Between us, I hid a golden pear in Produce. Try WORK near the back.";
     return null;
   }
   let cooldown=0,refresh=0;
@@ -142,10 +173,10 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
       "Kit   "+(cartCount()?cartCount()+"/10 carts":s.job===3?"Mop":loaded()?"Water pallet":"Warehouse keys")+(s.found?" + golden pear":""),
       "Forklift "+Math.ceil(s.battery)+"%  •  Charge at (111,72)",
       "Best friends   "+closeFriends.join(" · "),
-      "Coworkers   "+(Object.entries(s.friends).filter(([name])=>!closeFriends.includes(name)).map(([n,b])=>n+" "+b+"/5").join(" · ")||"Talk to coworkers"),
+      "Coworkers   "+(Object.entries(s.friends).filter(([name])=>name!=="Amanda"&&!closeFriends.includes(name)).map(([n,b])=>n+" "+b+"/5").join(" · ")||"Talk to coworkers"),
       "Carlos rivalry   "+s.crashes+" bumps",
       "",...jobs.map(([name],i)=>(i<s.job||s.job<0?"✓ ":i===s.job?"▶ ":"  ")+name)].join("\n");
   }
-  const api={s,buddies:closeFriends.map(name=>people.find(n=>n.name===name)),remaining,cartCount,target,tick,greet,extra,work,crash,card,rush,loaded,near};
+  const api={s,carts,buddies:closeFriends.map(name=>people.find(n=>n.name===name)),remaining,cartCount,target,tick,greet,extra,work,crash,card,rush,loaded,near};
   return api;
 };

@@ -2,20 +2,23 @@
 window.createFloor = (shift,player,solid) => {
   const paths=new Map(), W=Game.map.tiles[0].length;
   const key=([x,y])=>y*W+x;
-  function path(a,b){
+  function path(a,b,walking=false){
     const start=key(a),end=key(b),id=start+"-"+end;
-    if(paths.has(id))return paths.get(id);
+    if(!walking&&paths.has(id))return paths.get(id);
     const queue=[start],prev=new Map([[start,null]]);
     for(let i=0;i<queue.length&&!prev.has(end);i++){
       for(const n of [queue[i]-1,queue[i]+1,queue[i]-W,queue[i]+W]){
-        if(prev.has(n)||solid(n%W,Math.floor(n/W)))continue;
+        if(Math.abs(n%W-queue[i]%W)>1||prev.has(n)||solid(n%W,Math.floor(n/W)))continue;
         prev.set(n,queue[i]);queue.push(n);
       }
     }
+    if(walking&&!prev.has(end))return [];
     if(!prev.has(end))throw Error("Blocked shopping route "+a+" to "+b);
     const result=[];
     for(let n=end;n!==start;n=prev.get(n))result.push([n%W,Math.floor(n/W)]);
-    paths.set(id,result.reverse());return result;
+    result.reverse();
+    if(!walking)paths.set(id,result);
+    return result;
   }
   const stops=[[38,76],[57,60],[73,42],[77,33],[52,33],[39,40],[96,67],[93,79]];
   const actors=Array.from({length:16},(_,i)=>{
@@ -105,7 +108,6 @@ window.createFloor = (shift,player,solid) => {
   function draw(g,t){
     const s=shift.s;
     if(!s.storyOn&&!s.assignment){
-      for(const [x,y] of shift.remaining())cart(g,x*32+16,(y+1)*32,1);
       if(player.dir!=="up")train(g);
     }
     if(s.job===3&&!s.storyOn){
@@ -185,7 +187,8 @@ window.createFloor = (shift,player,solid) => {
     }
     g.restore();
   }
-  function foodService(g,p,t,ticket){
+  let activeTicket=null, handoffStart=null;
+  function foodService(g,p,t,ticket,foodCourt){
     g.save();g.translate(p.x*32,p.y*32);
     if(p.type==="foodCourtTable"){
       if(p.y===57||p.x===107){
@@ -200,19 +203,36 @@ window.createFloor = (shift,player,solid) => {
         g.fillStyle="#fff";g.fillRect(53,27,11,3);g.fillRect(58,22,2,5);g.fillRect(55,34,7,3);
       }
     }else{
+      // Start the handoff at the window, even when loading a paid ticket.
+      if(ticket!==activeTicket){activeTicket=ticket;handoffStart=null;}
+      const near=Math.hypot(player.x-(p.x*32+34),player.y-(p.y*32+134))<110;
+      if(ticket&&near&&handoffStart===null)handoffStart=t;
+      const elapsed=handoffStart===null?0:t-handoffStart;
+      const progress=Math.min(1,elapsed/.75);
+      const slide=progress*progress*(3-2*progress);
+      const reach=Math.sin(progress*Math.PI);
       g.save();g.beginPath();g.rect(6,90,57,35);g.clip();
-      Sprites.person(g,34+Math.sin(t*1.6)*6,137,"down",Math.floor(t*3)%4,
+      Sprites.person(g,34+Math.sin(t*1.6)*6*(1-reach),137+reach*4,"down",Math.floor(t*3)%4,
         {...Outfit.kitchen,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"});
       g.restore();
       if(ticket){
         g.fillStyle="#13342d";g.fillRect(5,77,59,14);
         g.fillStyle="#b4ffbe";g.textAlign="center";g.font="bold 10px monospace";
         g.fillText("READY "+ticket,34,88);
-        Sprites.hotdog(g,8,123,1);
-        g.fillStyle="#c12632";g.fillRect(25,116,9,13);g.fillStyle="#fff";g.fillRect(24,115,11,3);
+        const width=((shift.s.tray?.length||1)>1?100:58)*(0.72+0.28*slide);
+        const x=34-width/2,y=92+12*slide-4*reach;
+        g.fillStyle="#271d2255";g.fillRect(x-1,y+4,width+2,width*.7/Math.min(3,shift.s.tray?.length||1));
+        foodCourt.drawTray(g,x,y,width,elapsed);
+        if(progress>0&&progress<1){
+          for(const side of [-1,1]){
+            const hand=34+side*(width/2-1);
+            g.fillStyle="#d6e4eb";g.fillRect(hand-3,y+4,6,8+reach*5);
+            g.fillStyle="#fff";g.fillRect(hand-4,y+9+reach*5,8,6);
+          }
+        }
       }
     }
     g.restore();
   }
-  return {train,foodService,register,tick,actors,drawActor,draw,forks,line,cart};
+  return {walkingPath:(a,b)=>path(a,b,true),train,foodService,register,tick,actors,drawActor,draw,forks,line,cart};
 };

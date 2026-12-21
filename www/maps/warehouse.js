@@ -394,7 +394,7 @@
     ...Array.from({length:24},(_,i)=>{
       const x=3+i*3;
       return {type:x>=63?"chipsShelf":x>=48?"sodaShelf":x>=33?"energyShelf":"cleaningShelf",x,y:3};
-    }).filter(p=>[0,1,2].every(dx=>!Tiles.SOLID.has(simplified[p.y][p.x+dx]))),
+    }).filter(p=>p.x!==12 && [0,1,2].every(dx=>!Tiles.SOLID.has(simplified[p.y][p.x+dx]))),
     {type:"emergencyExit",x:78,y:2,solid:false},
     // Protein drink pallets against Pharmacy's west wall. Keep the two floor
     // rows directly in front of the emergency doors free of merchandise.
@@ -695,9 +695,9 @@
   // Layout follows a typical Costco lot: long back-to-back rows of 9-ft
   // stalls (3 tiles), 24-ft drive aisles (6 tiles), landscaped end islands
   // with oaks and light poles, a fire lane along the storefront, accessible
-  // stalls nearest the doors and Costco Gasoline in the northeast corner.
+  // stalls nearest the doors and parking through the northeast corner.
   const lot=layout.lot={width:192,depth:114,stalls:[],islands:[],crosswalks:[],arrows:[],
-    gas:{x:146,y:3,w:42,h:16},tacoma:{x:108,y:93}};
+    tacoma:{x:108,y:93}};
   layout.tiles=layout.tiles.map(row=>row.padEnd(lot.width,"X"));
   while(layout.tiles.length<lot.depth)layout.tiles.push("X".repeat(lot.width));
   const models=[["sedan","#426791"],["suv","#a7afb6"],["sedan","#e4e2db"],["pickup","#ab3a38"],["sedan","#424d5c"],
@@ -739,21 +739,15 @@
   // South lot: a back-to-back pair, a drive aisle and a single row by the street.
   run(21,113,93,"down",{corral:13});run(21,113,97,"up",{corral:13});run(21,113,107,"down");
   run(119,189,93,"down",{accessible:4,corral:12});run(119,189,97,"up",{corral:12});run(119,189,107,"down");
-  // East lot: four pairs and a single row facing the building.
-  for(const y of [22,37,52,67]){
-    const corral=y===22||y===52?6:null;
+  // East lot: five pairs and a single row facing the building.
+  for(const y of [7,22,37,52,67]){
+    const corral=y===7||y===22||y===52?6:null;
     run(141,189,y,"down",{corral});run(141,189,y+4,"up",{corral});
   }
   run(141,189,80,"up");
-  // Costco Gasoline: three pump islands under one canopy, an attendant booth
-  // and the price sign on the corner.
-  for(const y of [7,13])for(const x of [150,161,172])layout.props.push({type:"gasPumps",x,y});
-  layout.props.push({type:carType("suv","#2b3036","up"),x:157,y:9},{type:carType("sedan","#c9ccc8","up"),x:168,y:14},
-    {type:carType("pickup","#e8e6df","up"),x:179,y:9});
-  layout.props.push({type:"gasBooth",x:183,y:10},{type:"gasCanopy",x:146,y:3,solid:false},{type:"gasPriceSign",x:188,y:20});
   // Painted crossings from the doors and the main drive arrows.
   lot.crosswalks.push({x:113,y:89,w:6,h:4},{x:113,y:101,w:6,h:6},{x:124,y:84,w:6,h:3});
-  for(const [x,y,d] of [[60,103,"right"],[160,103,"left"],[137,60,"down"],[137,30,"up"],[60,91,"left"],[165,90,"left"],[165,33,"right"],[165,48,"left"],[165,63,"right"]])
+  for(const [x,y,d] of [[60,103,"right"],[160,103,"left"],[137,60,"down"],[137,30,"up"],[60,91,"left"],[165,90,"left"],[165,18,"left"],[165,33,"right"],[165,48,"left"],[165,63,"right"]])
     lot.arrows.push({x,y,d});
   // Staff rooms on the east wall, fitted out like a real Costco back hall:
   // ceramic-tiled restrooms with partitioned stalls, sink counters and
@@ -775,6 +769,54 @@
       {type:"kitchenette",x:112,y:19},{type:"recycleBins",x:117,y:19},{type:"breakFridge",x:117,y:20},
       {type:"vendingSnack",x:117,y:23},{type:"vendingDrink",x:117,y:25},
       {type:"breakTable",x:113,y:21},{type:"breakTable",x:113,y:25},{type:"breakCouch",x:114,y:27},
+    );
+  }
+  // The shared stock cooler (meat, produce, dairy stock) stays behind Deli.
+  // Receiving runs beside it, behind Meat and Bakery along the west wall, with
+  // the night-merch restroom at its south end. The old northwest receiving room is
+  // now sales floor: Kirkland water pallets beside the paper + cleaning racks.
+  {
+    const rows=layout.tiles.map(r=>r.split(""));
+    const put=(x,y,w,h,c)=>{for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)rows[yy][xx]=c;};
+    const inside=(p,x0,y0,x1,y1)=>p.x>=x0&&p.x<=x1&&p.y>=y0&&p.y<=y1;
+    // Northwest: water pallets in 2x2 stacks, then paper and cleaning racks.
+    put(3,3,14,32,".");put(2,3,1,32,"W");
+    const nwPallets={3:"waterPallet",7:"waterPallet",11:"tissuePallet",15:"towelPallet"};
+    // The pallet props themselves are solid; the floor under them stays plain.
+    // Receiving: a strip behind Meat and Bakery, south of the cooler.
+    // Meat and Bakery now start at a new west wall (x:13).
+    put(3,59,10,28,".");put(13,59,1,28,"Z");
+    put(3,59,10,1,"Z");put(6,59,2,1,"M");      // cooler wall + door to Receiving
+    put(15,59,2,1,"M");                                        // cooler door into Meat
+    for(const y of [64,70,75])put(2,y,1,2,"D");               // dock doors
+    for(const [x,y] of [[5,67],[8,67]])put(x,y,2,2,"P");
+    put(11,71,2,8,"R");                                        // overstock racking
+    put(3,60,1,4,"K");                                         // forklift chargers
+    put(13,67,1,2,"M");                                        // staff door into Meat
+    // Night-merch restroom in the southwest corner.
+    put(3,80,6,1,"W");put(8,80,1,7,"W");put(3,81,5,6,"u");
+    rows[80][5]="M";rows[85][3]="t";rows[81][7]="s";
+    layout.tiles=rows.map(r=>r.join(""));
+    layout.props=layout.props.filter(p=>!inside(p,3,3,16,34)&&!inside(p,3,60,12,86));
+    const move=(type,fromX,toX)=>{for(const p of layout.props)if(p.type===type&&p.x===fromX)p.x=toX;};
+    move("meatPrepTable",13,17);
+    move("bakeryTrayRack",18,19);
+    move("bakeryOven",20,24);move("bakeryOven",13,19);
+    layout.props.push(
+      ...[3,6,9,12].map(x=>({type:"cleaningShelf",x,y:3})),
+      ...[3,7,11,15].flatMap(x=>Array.from({length:8},(_,i)=>({type:nwPallets[x],x,y:6+i*3}))),
+      {type:"meatBandSaw",x:15,y:63},{type:"meatGrinder",x:15,y:69},
+      ...[60].map(y=>({type:"deliPrepSink",x:14,y,rotation:-90})),
+      {type:"whiteStaffDoor",x:13,y:67,rotation:-90,solid:false},
+      {type:"whiteStaffDoor",x:15,y:59,solid:false},
+      ...[15,23].map(x=>({type:"bakeryTrayRack",x,y:79})),{type:"bakeryOven",x:14,y:83},
+      {type:"forklift",x:5,y:61},{type:"forklift",x:9,y:61},
+    );
+    layout.signs=layout.signs.filter(s=>!["RECEIVING","BATTERY CHARGING","PAPER + CLEANING"].includes(s.text));
+    layout.signs.push(
+      {text:"WATER",x:6,y:4.6,kind:"dept"},{text:"PAPER + CLEANING",x:17,y:4.6,kind:"dept"},
+      {text:"STOCK COOLER",x:9,y:44.6,kind:"room"},{text:"RECEIVING",x:9,y:65.6,kind:"room"},{text:"BATTERY CHARGING",x:6,y:59.6,kind:"room"},
+      {text:"RESTROOM",x:5.5,y:79.6,kind:"room"},
     );
   }
   layout.signs.push({text:"CART RETURN",x:119,y:88,kind:"room"});

@@ -108,6 +108,9 @@ window.createFoodCourt=({shift,save,toast,setState})=>{
     if(!counts.size)el("div","fcEmpty","Tap an item to add it to your order.",list);
     for(const [id,n] of counts){
       const row=el("div","fcLine",null,list),it=items.get(id);
+      const thumb=el("canvas","fcThumb",null,row);
+      thumb.width=60;thumb.height=40;
+      FoodCourtIcon(thumb.getContext("2d"),it.icon);
       el("span","fcQty",n+"×",row);el("span","fcLineName",it.name,row);
       el("span","fcLinePrice",money(it.price*n),row);
       el("button","fcMinus","−",row).onclick=()=>{tray.splice(tray.lastIndexOf(id),1);render();};
@@ -132,6 +135,33 @@ window.createFoodCourt=({shift,save,toast,setState})=>{
     return true;
   }
   // Describe and apply what the pickup window hands over.
+  // Page large orders so even a single slice stays legible on a phone.
+  function drawTray(g,x,y,width,t){
+    const ids=s.tray?.length?s.tray:["combo"];
+    const start=Math.floor(t/1.6)%Math.ceil(ids.length/3)*3;
+    const page=ids.slice(start,start+3);
+    const scale=width/(60*page.length+8);
+    g.save();g.translate(x,y);g.scale(scale,scale);
+    g.fillStyle="#8e2031";g.fillRect(0,0,60*page.length+8,48);
+    g.fillStyle="#fff7e6";g.fillRect(3,3,60*page.length+2,42);
+    g.translate(4,4);
+    for(const id of page){
+      if(items.has(id))FoodCourtIcon(g,items.get(id).icon);
+      if(["combo","bake","strips","pepSlice","cheeseSlice","pepPie","cheesePie","turkeyProv"].includes(id)){
+        g.save();
+        g.fillStyle="#fff";
+        for(let i=0;i<3;i++){
+          const rise=(t*.8+i/3)%1;
+          g.globalAlpha=.85*(1-rise);
+          const dx=18+i*11+Math.sin(rise*6)*2,dy=9-rise*16;
+          g.fillRect(dx,dy,2,4);g.fillRect(dx+1,dy-3,2,3);
+        }
+        g.restore();
+      }
+      g.translate(60,0);
+    }
+    g.restore();
+  }
   function collect(){
     const got=(s.tray||["combo"]).map(id=>items.get(id)).filter(Boolean);
     delete s.tray;
@@ -145,5 +175,5 @@ window.createFoodCourt=({shift,save,toast,setState})=>{
   $("fcClear").onclick=()=>{tray=[];render();};
   $("fcPay").onclick=pay;
   addEventListener("keydown",e=>{if(e.code==="Escape"&&!$("foodCourt").hidden)close();});
-  return {open,close,add,pay,collect,names,items,get tray(){return tray;}};
+  return {open,close,add,pay,collect,drawTray,names,items,get tray(){return tray;}};
 };

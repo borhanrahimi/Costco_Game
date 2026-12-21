@@ -160,7 +160,17 @@ window.createVenues=(p,s,save,leave,buddies)=>{
           r(a+2,78,14,4,j%2?"#dc9949":"#b25837");
         }
         Sprites.person(g,x,106,"down",0,{...Outfit.kitchen,cap:"#fff",apron:accent});
-        r(x-83,102,166,28,gradient(102,28,"#68171f","#ca2630","#991423"));r(x-84,99,168,6,gradient(99,6,"#ffffff","#849297"));text(name,x,121);
+        r(x-83,102,166,28,"#c6beb2");
+        for(let i=-82;i<82;i+=9)for(let j=104;j<129;j+=9)r(x+i,j,8,8,"#fffaf0");
+        r(x-84,99,168,6,chrome);r(x-83,128,166,4,accent);
+        for(const dx of [-70,70]){
+          for(let h=0;h<13;h++)r(x+dx+Math.round(Math.sin(h/5)*3),112+h,2,1,"#805733");
+          for(const d of [-1,1])for(let k=0;k<8;k++){
+            r(x+dx+k*d,109+Math.floor(k*k/10),2,2,"#268356");
+            r(x+dx+k*d,112+Math.floor(k*k/16),2,2,"#3f9853");
+          }
+        }
+        r(x-54,107,108,19,accent);text(name,x,121);
       }
       r(177,86,25,17,"#182d37");r(179,88,21,9,"#6eacac");
       if(p.ticket){r(411,79,26,23,"#eac18a");text("#"+p.ticket,424,94,accent);}
@@ -170,7 +180,22 @@ window.createVenues=(p,s,save,leave,buddies)=>{
         for(const dx of [0,98]){r(x+dx,y,30,46,gradient(y,46,"#94212b","#ed444e","#b2232e","#811625"));r(x+dx,y,30,7,"#ee5951");}
         r(x+31,y+3,66,40,"#bc9b78");r(x+31,y,66,37,"#fffdf5");
         r(x+58,y+4,12,8,"#abb2b5");r(x+60,y+2,8,5,"#fff");
-        if(p.bag&&Math.abs(p.x-x-64)<90){r(x+42,y+14,45,18,accent);r(x+46,y+16,16,12,"#f0b44c");r(x+46,y+21,16,4,"#6e3825");}
+        if(p.bag&&Math.abs(p.x-x-64)<90&&Math.abs(p.y-y-35)<85){
+          r(x+35,y+12,57,21,accent);r(x+37,y+14,53,17,"#ffeed5");
+          const usual=p.bag==="Preston’s usual";
+          if(/Water|shake/.test(p.bag)){r(x+59,y+15,10,14,p.bag==="Water"?"#96cde0":"#975339");r(x+58,y+14,12,2,"white");}
+          else if(/fries/i.test(p.bag)){
+            for(let i=0;i<9;i++)r(x+50+i*3,y+15+i%3,2,11,"#ffba34");
+            r(x+49,y+22,28,7,accent);
+          }else for(let i=0;i<(usual?4:1);i++){
+            const bx=usual?x+38+i*13:x+58;
+            const wrap=(usual?i<2:p.bag.includes("Protein"))?"#70b344":"#efb34d";
+            r(bx+1,y+16,9,2,wrap);r(bx,y+18,11,10,wrap);
+            r(bx,y+20,11,2,"#c93d22");r(bx,y+22,11,3,"#663625");
+            r(bx,y+25,11,1,"#ffca2b");
+            if(usual?i===3:p.bag==="Double-Double")r(bx,y+26,11,2,"#663625");
+          }
+        }
       }
     }
     if(!fitness){

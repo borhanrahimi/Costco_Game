@@ -33,6 +33,8 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     save();
   }
   function drive(toHome){
+    // Keep a saveable departure point independent of GPS changes and turns.
+    if(!road())p.departure={place:p.place,x:p.x,y:p.y,dest:p.dest,route:s.destination};
     if(p.place==="diner"&&p.shared){s.meetForBurgers=false;delete p.shared;}
     p.origin=p.place==="store"?0:inside()||p.place==="yard"?1:p.dest;
     p.dest=s.destination??(toHome?1:0);
@@ -40,7 +42,24 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     enter("road",0,268);
   }
   p.dest??=p.toHome?1:0;
+  function exitTruck(){
+    if(!road()||p.speed>0)return false;
+    // Older saves only recorded the origin stop.
+    const origin=p.origin??0;
+    const place=origin===0?"store":origin===1?"yard":origin===8?"gym":origin===7?"diner":origin===6?"window":"district";
+    const fallback={store:[0,0],yard:[163,283],gym:[305,218],diner:[305,218],window:[295,267],district:[290,262]};
+    const [x,y]=fallback[place];
+    const from=p.departure||{place,x,y,dest:origin};
+    if(from.route==null)delete s.destination;
+    else s.destination=from.route;
+    delete p.departure;
+    Object.assign(p,{dest:from.dest,distance:0,signal:0,turn:0,parking:false,reverse:false,confirmed:false,waiting:false});
+    // Don't re-trigger the automatic departure at the drive-through exit.
+    enter(from.place,from.place==="window"?Math.min(from.x,310):from.x,from.y);
+    return true;
+  }
   function arrive(){
+    delete p.departure;
     delete s.destination;
     p.parking=false;p.reverse=false;
     if(p.dest===1)enter("yard",163,283);
@@ -62,6 +81,7 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
       if(p.signal&&p.cross-p.distance<390)return "Turn → "+City.stops[City.turn(p.cross,p.signal)];
       if(p.reverse)return "Reverse • ↑ back up · V drive";
       if(p.parking)return "Center in bay · brake · Space to park";
+      if(p.speed===0)return name+" • ↑ drive · Space get out";
       return name+" • "+Math.floor(p.distance/36)+"% • "+(p.waiting?"Traffic stop":p.works?"Road work":p.rush?"Rush hour":"↑ drive · ↓ brake");
     }
     if(venues.active()){
@@ -209,7 +229,7 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
       r(0,0,610,79,"#8da99b");r(0,71,610,8,"#f8deb4");
       r(168,0,76,104,"#bee1db");r(168,0,5,110,"#4a706b");r(240,0,5,110,"#4a706b");
       r(175,9,64,59,"#ecf0e9");r(180,13,54,42,"#93b7c6");
-      if(near(206,100))Sprites.person(g,206,59,"down",0,look);
+      if(near(206,100))Sprites.person(g,206,59,"down",0,{...look,headScale:1});
       r(177,57,59,20,"#d7e0dc");r(187,61,38,10,"#879ca0");r(205,54,5,12,"#b1b4ba");
       text("MIRROR",206,84,"#433c38");windowPane(382,18);
       // Wall clock, bedside light and handwoven rug trim.
@@ -250,6 +270,6 @@ window.createStoneOak=(shift,story,look,save,radio)=>{
     if(p.place!=="window")Sprites.person(g,p.x,p.y,p.dir,moving?Math.floor(gait)%4:0,look);
     g.restore();sky(g,w,h,t,!inside()&&!venues.active());
   }
-  const api={gear,navigate,p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather,dark};
+  const api={gear,exitTruck,navigate,p,step,render,sky,active,road,enter,use,drive,clock,prompt,atmosphere,weather,dark};
   return api;
 };

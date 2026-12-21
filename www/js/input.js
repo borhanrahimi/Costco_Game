@@ -10,6 +10,7 @@ window.Input = (() => {
   const keyMap = { ArrowUp:"up", KeyW:"up", ArrowDown:"down", KeyS:"down", ArrowLeft:"left", KeyA:"left", ArrowRight:"right", KeyD:"right" };
 
   addEventListener("keydown", e => {
+    if (e.target.tagName==="SELECT" && e.code!=="KeyM") return;
     if (!api.isPlaying() && e.target.tagName === "BUTTON") return;   // let Enter/Space press menu buttons
     if (e.code === "KeyM"){ if (!e.repeat) api.onMap(); return; }
     if (["Space","KeyE","Enter"].includes(e.code)){ e.preventDefault(); Sound.unlock(); if (!e.repeat) api.onAction(); return; }
@@ -21,6 +22,7 @@ window.Input = (() => {
   const stickEl = $("stick"), knobEl = $("knob");
   $("touch").addEventListener("pointerdown", e => {
     Sound.unlock();
+    if (e.target.tagName==="SELECT" && e.code!=="KeyM") return;
     if (!api.isPlaying()) return;
     if (api.isTalking()){ api.onAction(); return; }
     if (stick.id !== null) return;

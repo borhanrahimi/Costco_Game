@@ -117,7 +117,7 @@
       if (isSolid(pos.x, pos.y)) console.warn(`${c.name} is standing inside something solid at x:${pos.x}, y:${pos.y}. Move them to a floor square.`);
       const px = (pos.x + .5) * TS, py = (pos.y + 1) * TS - 2;
       return {
-        id: i, name: c.name, role: c.role || "", look: { ...Outfit.staff, ...(c.look || {}) }, portrait: c.portrait || null,
+        id: i, name: c.name, role: c.role || "", look: { ...Outfit.staff, ...(c.look || {}) }, portrait: c.portraitLarge || c.portrait || null,
         since: c.employeeSince || null,
         nameTag: c.nameTag !== false, angry: !!c.angry, wander: !!c.wander, voice: c.voice || {},
         dashSeconds: c.dashSeconds || 0, dashRoute: null, dashBubbleT: 0, patrol: c.patrol || null, patrolIndex: 1, patrolPause: c.patrolPause || 0, patrolWait: c.patrolPause || 0, banter: c.banter || null, bubble: null, walkSpeed: c.walkSpeed || 56,
@@ -129,7 +129,7 @@
         conversationVariants: c.conversationVariants || null, lastConversation: -1,
         afterConversationThought: c.afterConversationThought || null,
         lines: readConversation(c),
-        px, py, hx: px, hy: py, dir: pos.facing || "down",
+        px, py, hx: px, hy: py, dir: pos.facing || "down", resumeFacing: c.resumeFacing && pos.facing,
         talked: false, anim: 0, moving: false, wt: 1 + Math.random() * 3, wdx: 0, wdy: 0, madT: 0,
       };
     });
@@ -245,7 +245,16 @@
     $("dName").textContent = line.who;
     $("dName").classList.toggle("player", isPlayer);
     $("dRole").textContent = line.who === talk.who.name ? talk.who.role : "";
-    const pic = isPlayer ? (P.portraitLarge||P.portrait) : (line.who === talk.who.name ? talk.who.portrait : null);
+    const speaker=isPlayer?P:line.who===talk.who.name?talk.who:npcs.find(n=>n.name===line.who);
+    const pic=speaker?.portraitLarge||speaker?.portrait;
+    const face=$("dFace");
+    face.hidden=!!pic||!speaker||speaker.isStation;
+    if(!face.hidden){
+      const g=face.getContext("2d");
+      g.fillStyle="#334859";g.fillRect(0,0,128,128);
+      Sprites.person(g,64,258,"down",0,{...speaker.look,closeUp:true,headScale:1,widthScale:5.5,heightScale:5.5});
+      face.setAttribute("aria-label",line.who);
+    }
     // employees' names show as a name badge
     const speakerLook = isPlayer ? playerLook : (line.who === talk.who.name ? talk.who.look : {});
     const since = isPlayer ? P.employeeSince : (line.who === talk.who.name ? talk.who.since : null);
@@ -263,13 +272,103 @@
   function atTruck(){
     return !driving&&Math.abs(player.x/32-(TRUCK.x+1))<2.6&&Math.abs(player.y/32-(TRUCK.y+2.2))<3.4;
   }
+  const tables=M.props.filter(p=>p.type==="breakTable");
+  function canSit(){
+    if(driving||talk.who||jobs.mounted()||home.active())return false;
+    return tables.some(p=>shift.near(p.x+.5,p.y+.5,2.1))&&!nearestNpc();
+  }
+  // Staff cars in the lot. Open a door from the gap beside one and its owner is inside:
+  // Borhan in the Altima's driver seat, Omar and Carlos in their passenger seats.
+  // side is the way the door swings: +1 east (Altima driver), -1 west (passenger doors).
+  const CAR_Y=93,carDoor={open:0,target:0,car:null};
+  const CARS=[
+    {who:"Borhan",x:99,gap:101,side:1,half:27,L:34,paint:"#dfe1dc",trim:"#b9bcb6",color:"#f0a01c",
+      sfx:"SNIFF SNIFF...",intro:"Preston opens the driver's door. The Altima is spotless and smells great. Preston sniffs anyway.",paintDark:"#c9cbc6",title:"Borhan's white Altima",role:"On lunch • White Altima",lines:[
+      [["P","Smells like Indian!"],["C","Shut the fuck up, bitch. I'm Persian, and my car smells clean."],["P","*sniff* ...Damn. It actually smells really good in here."],["C","I know. Now close my door."]],
+      [["P","Smells like Indian!"],["C","Shut the fuck up, bitch. You're making that up."],["P","...Yeah, it smells like fresh laundry. I got nothing."],["C","Cleanest car in the lot. Close the door, you're letting the AC out."]],
+      [["P","Smells like Indian!"],["C","Shut the fuck up, bitch. That's vanilla air freshener."],["P","Okay, okay. Your car's nicer than my Tacoma."],["C","Everybody's car is nicer than your Tacoma, TORTA LOVER."]],
+      {grandpa:true,lines:[["P","Smells like Indian!"],["C","Shut the fuck up, bitch. My car smells amazing. You smell like a retirement home."],["P","It's called class, Borhan."],["C","It's called a grandpa outfit. Close my door, gramps."]]}]},
+    {who:"Carlos",x:102,gap:101,side:-1,half:31,L:38,paint:"#26292e",trim:"#3a3f46",color:"#d32b2b",slam:true,
+      sfx:"!!!",intro:"Preston opens the Mojave's passenger door. Carlos is already glaring.",paintDark:"#111316",title:"Carlos's black Gladiator Mojave",role:"Passenger seat • Black Gladiator",lines:[
+      [["C","DON'T OPEN IT THAT WIDE! YOU'RE GONNA DING MY DOOR!"],["P","Bro, I opened it like two inches."],["C","TWO INCHES TOO MANY! CLOSE IT! GENTLY!"]],
+      [["P","Damn, the Mojave's looking clean."],["C","DON'T TOUCH THE PAINT! I CAN SEE YOUR FINGERPRINT FROM HERE!"],["P","I didn't touch anything."],["C","YOU BREATHED ON IT! PRESTON!!!"]],
+      [["P","Can I eat my torta in here?"],["C","NO FOOD IN THE GLADIATOR! NOT EVEN WATER!"],["P","It's wrapped, bro."],["C","GET THE HELL AWAY FROM MY JEEP!"]],
+      {grandpa:true,lines:[["C","ARE THOSE GRANDPA SHOES ON MY RUNNING BOARD?!"],["P","They're suit shoes, bro. They're clean."],["C","I DON'T CARE IF THEY'RE BLESSED! GET 'EM OFF MY JEEP!"]]}]},
+    {who:"Omar",x:105,gap:104,side:-1,half:26,L:33,paint:"#8b9298",trim:"#6e757b",color:"#2f74c8",
+      sfx:"CREAK...",intro:"Preston opens the Jetta's passenger door. Omar is curled up in the seat.",paintDark:"#6f767c",title:"Omar's gray Jetta",role:"Passenger seat • Gray Jetta",lines:[
+      [["P","Kid, why are you in the passenger seat of your own car?"],["C","Bro, I can't reach the pedals and eat at the same time."],["P","So you just... sit there?"],["C","It's called a lunch break, mijito. Close the door."]],
+      [["P","Yo, is this your mom's Jetta?"],["C","It's MY Jetta, bro. I bought it myself."],["P","With what, your allowance?"],["C","With the money I didn't spend on pre-workout."]],
+      {grandpa:true,lines:[["C","Why are you dressed like my abuelo?"],["P","These are suit shoes, kid. It's called class."],["C","It's called retirement, mijito."],["P","...Scoot over."]]}]},
+  ];
+  for(const c of CARS){c.hx=(c.x+1)*TS+c.side*c.half;c.hy=(CAR_Y+2)*TS+22;c.next=-1;}
+  let shakeT=0;
+  function nearCar(){
+    if(driving||talk.who||jobs.mounted()||home.active())return null;
+    const y=player.y/TS;if(y<CAR_Y-.4||y>CAR_Y+3.2)return null;
+    const here=CARS.filter(c=>Math.abs(player.x/TS-(c.gap+.5))<.9);
+    if(here.length<2)return here[0]||null;
+    // One gap serves two doors: go by which way Preston is facing.
+    const pick=player.dir==="left"?1:player.dir==="right"?-1:0;
+    return here.find(c=>c.side===pick)||here.sort((a,b)=>Math.abs(a.hx-player.x)-Math.abs(b.hx-player.x))[0];
+  }
+  function openCar(c){
+    const b=npcs.find(n=>n.name===c.who)||{look:{}};
+    const plain=c.lines.filter(v=>Array.isArray(v)),grandpa=c.lines.find(v=>v.grandpa);
+    let lines;
+    if(grandpa&&playerLook.dressShoes&&!c.saidGrandpa){c.saidGrandpa=true;lines=grandpa.lines;}
+    else{c.next=(c.next+1)%plain.length;lines=plain[c.next];}
+    // Step back so the door can swing open, then lean in: the camera moves inside the car.
+    player.x=(c.gap+.5)*TS;player.y=(CAR_Y+1.75)*TS;player.dir=c.side>0?"left":"right";player.moving=false;
+    carDoor.car=c;carDoor.open=1;carDoor.target=1;
+    queuedThoughts=[];Input.reset();
+    Sound.beep(196,.06);setTimeout(()=>Sound.beep(147,.05),70);
+    carScene.start(c,lines.map(([w,text])=>({who:w==="P"?P.name:c.who,text})),b.look);
+  }
+  function closeCar(c){
+    carDoor.car=c;carDoor.target=0;
+    const b=npcs.find(n=>n.name===c.who);if(b)shift.greet(b);
+    if(c.slam){carDoor.open=.3;shakeT=.4;toast("Carlos slammed his own door. Gently.");}
+    saveProgress();
+  }
+  function drawCarDoor(t){
+    const a=carDoor.open,c=carDoor.car;if(!c||a<.02)return;
+    const L=c.L,hx=c.hx,hy=c.hy,s=c.side,x0=s>0?hx-24:hx;
+    const owner=npcs.find(p=>p.name===c.who)||{look:{}};
+    // The open doorway: dark interior, the seat, and the owner sitting in it.
+    ctx.save();
+    ctx.beginPath();ctx.rect(x0,hy-L,24,L);ctx.clip();
+    ctx.fillStyle="#1f2329";ctx.fillRect(x0,hy-L,24,L);
+    ctx.fillStyle=c.slam?"#2d2f33":"#454a53";ctx.fillRect(s>0?hx-21:hx+6,hy-L+6,15,L-8);
+    ctx.globalAlpha=Math.min(1,a*1.6);
+    Sprites.person(ctx,hx-s*12,hy+10,s>0?"right":"left",0,owner.look);
+    ctx.restore();
+    // The door panel swings out on its front hinge.
+    ctx.save();ctx.translate(hx,hy);ctx.scale(s,1);ctx.rotate(a);
+    ctx.fillStyle="#00000040";ctx.fillRect(2,-L+3,7,L);
+    ctx.fillStyle=c.paint;ctx.fillRect(0,-L,6,L);
+    ctx.fillStyle=c.trim;ctx.fillRect(4,-L,2,L);
+    ctx.fillStyle="#3b4148";ctx.fillRect(-3,-L+2,3,L-4);
+    ctx.fillStyle="#8fa6b8";ctx.fillRect(1,-L+4,3,13);
+    ctx.fillStyle="#5d6268";ctx.fillRect(5,-L+20,2,5);
+    ctx.restore();
+  }
   function action(){
+    if(state==="break"){breakRoom.next();return;}
+    if(state==="car"){carScene.next();return;}
     if (state !== "play") return;
-    if(home.active()){home.use();return;}
+    if(home.active()){
+      // Stopped on the road: Space gets out of the Tacoma instead of honking.
+      if(home.road()&&home.p.speed===0&&!home.p.parking){exitTruck();return;}
+      home.use();return;
+    }
     if(!talk.who&&!driving&&!staffAccess&&(shift.near(110,24,2)||shift.near(112,35,2))){
       staffAccess=shift.s.badged=true;toast("Employee badge accepted");saveProgress();return;
     }
-    if(!talk.who&&!story.active()&&jobs.mounted()){toast("Finish this job or return the equipment under Phone → Jobs.");return;}
+    if(!talk.who&&!story.active()&&jobs.mounted()){
+      jobs.park();toast("Equipment parked • Walk back to it and press F to get back on");Sound.beep(330,.08);return;
+    }
+    if(canSit()){breakRoom.start();return;}
+    {const c=!nearestNpc()&&nearCar();if(c){openCar(c);return;}}
     if(!talk.who&&atTruck()){home.drive(true);return;}
     if (talk.who){
       if (talk.typed < curLine().text.length){ talk.typed = curLine().text.length; return; }
@@ -285,6 +384,7 @@
     }
     if(n.action==="order"){foodCourt.open();return;}
     if(n.action==="hotdog"){
+      $("toast").hidden=true;
       const tray=(shift.s.tray||["combo"]).map(id=>foodCourt.items.get(id)).filter(Boolean);
       n.lines=[{who:n.name,text:"Order "+shift.s.ticket+"! Here's your "+foodCourt.names(tray)+"."},{who:n.name,text:tray.some(it=>it.id==="combo")?"Drinks are at the fountain. Enjoy!":"Enjoy, and have a good shift!"}];
     }
@@ -365,6 +465,7 @@
     $("dialog").hidden = true;
     const who = talk.who;
     talk.who = null;
+    if(who?.resumeFacing)who.dir=who.resumeFacing;
     if(who?.originalLines){who.lines=who.originalLines;delete who.originalLines;}
     if(who&&who.action!=="order")shift.greet(who);
     if(who?.afterConversationThought){
@@ -379,7 +480,7 @@
         hotdogs+=dogs;
         $("dogs").textContent = hotdogs; $("dogStat").hidden = false;
         boostT = who.boostSeconds || 15; boostKind = "hotdog";
-        toast(`${hotdogs === 1 ? "Hot dog" : hotdogs + " hot dogs"} eaten! ${who.afterwards || ""}`);
+        toast(got.length>1?foodCourt.names(got)+" • Speed boost!" : `${hotdogs === 1 ? "Hot dog" : hotdogs + " hot dogs"} eaten! ${who.afterwards || ""}`);
       }else if(got.some(it=>it.boost==="energy")){
         boostT = 30; boostKind = "energy";
         toast("Order "+ticket+" • Mocha freeze kicks in. Energy boost!");
@@ -493,6 +594,8 @@
   }
   function step(dt){
     blush=Math.max(0,blush-dt);
+    carDoor.open+=(carDoor.target-carDoor.open)*Math.min(1,dt*(carDoor.target?7:9));
+    shakeT=Math.max(0,shakeT-dt);
     home.atmosphere(dt,outside());
     if(home.active()){
       home.step(dt);
@@ -653,17 +756,21 @@
       } else $("dLine").textContent = text;
     }
 
-    // camera (lifts up during a conversation so the box doesn't cover anyone)
-    const lift = talk.who ? 110 : 0;
-    const tx = Math.max(0, Math.min(MW*TS - VW, player.x - VW/2));
-    const ty = Math.max(0, Math.min(MH*TS - WORLD_VH + lift, player.y - 24 - WORLD_VH/2 + lift));
+    // Center the two faces in the open space above the dialogue panel.
+    const partner=talk.who;
+    const midX=partner?(player.x+partner.px)/2:player.x;
+    const midY=partner?(player.y+partner.py)/2-40:player.y-24;
+    const lift=partner?WORLD_VH*(VW<400?.14:.18)/conversationZoom():0;
+    const tx=midX-VW/2,ty=midY+lift-WORLD_VH/2;
     cam.x += (tx - cam.x) * Math.min(1, dt*8);
     cam.y += (ty - cam.y) * Math.min(1, dt*8);
 
     const nearbyNpc = nearestNpc(), nearbyVehicle = nearestVehicle();
     const enter = nearbyVehicle && (!nearbyNpc || Math.hypot(nearbyVehicle.px-player.x, nearbyVehicle.py-player.y) < Math.hypot(nearbyNpc.px-player.x, nearbyNpc.py-player.y));
-    const available = !!(atTruck() || talk.who || driving || nearbyNpc || nearbyVehicle);
-    const label = talk.who ? "NEXT" : driving ? "EXIT" : atTruck() ? "DRIVE" : enter ? "ENTER" : "TALK";
+    const sit=canSit();
+    const car=!nearbyNpc&&nearCar();
+    const available = !!(sit || car || atTruck() || talk.who || driving || nearbyNpc || nearbyVehicle);
+    const label = sit ? "SIT" : talk.who ? "NEXT" : driving ? "EXIT" : atTruck() ? "DRIVE" : enter ? "ENTER" : car ? "OPEN" : "TALK";
     $("talkBtn").textContent = label;
     $("talkBtn").setAttribute("aria-label", label);
     $("talkBtn").classList.toggle("ready", available);
@@ -751,6 +858,12 @@
     }
   }
 
+  function conversationZoom(){
+    const n=talk.who;
+    const fitX=VW/(Math.abs(n.px-player.x)+46);
+    const fitY=WORLD_VH*.62/(Math.max(Math.abs(n.py-player.y),Math.abs(n.px-player.x)<30?50:0)+56);
+    return Math.min(n.isStation?2.7:4.8,fitX,fitY);
+  }
   function render(t){
     if(home.active()&&state!=="title"){
       home.render(ctx,VW,VH,t);
@@ -761,6 +874,7 @@
     const cy=Math.max(0,Math.min(MH*TS-high,(focus?.y??cam.y+WORLD_VH/2)-high/2));
     ctx.fillStyle = "#0c0d11"; ctx.fillRect(0, 0, VW, VH);
     ctx.save(); ctx.scale(zoom, DEPTH*zoom); ctx.translate(-cx, -cy);
+    if(shakeT>0)ctx.translate((Math.random()-.5)*10*shakeT,(Math.random()-.5)*8*shakeT);
 
     const x0 = Math.max(0, Math.floor(cx / TS)), x1 = Math.min(MW - 1, Math.floor((cx + wide) / TS));
     const y0 = Math.max(0, Math.floor(cy / TS)), y1 = Math.min(MH - 1, Math.floor((cy + high + MAX_H) / TS));
@@ -781,6 +895,7 @@
     ctx.fillStyle = "#e8c341";
     (M.floorLines || []).forEach(l => ctx.fillRect(Math.round(l.x*TS), Math.round(l.y*TS), Math.round(l.length*TS), 3));
 
+    directions(ctx,TS);
     // 2) collect everything that stands up, then draw in order
     const list = floor.actors.map(actor=>({k:actor.y,actor}));
     list.push({k:(TRUCK.y+4)*TS,truck:true});
@@ -830,11 +945,11 @@
           }
         }
       } else if (it.prop){
-        if(it.prop.type==="gasCanopy")continue;
-        const img = Tiles.propImage(it.prop.type, it.prop.rotation);
+        // Corrals and the entrance rows show the carts they actually hold.
+        const img = Tiles.propImage(it.prop.type==="cartCorral"?"cartCorral:"+shift.carts.count(it.prop):it.prop.type, it.prop.rotation);
         if (img) ctx.drawImage(img, it.prop.x*TS, (it.prop.y + it.prop.size.h)*TS - img.height);
         if(["foodCourtWest","foodCourtTable"].includes(it.prop.type))
-          floor.foodService(ctx,it.prop,t,shift.s.ticket);
+          floor.foodService(ctx,it.prop,t,shift.s.ticket,foodCourt);
         if(it.prop.type==="checkoutLane")floor.register(ctx,it.prop,stockTime);
         if(it.prop.type==="cornerVestibule")glassDoors();
         // A staffed service window reveals the employee behind an opaque facade.
@@ -859,7 +974,7 @@
           const look=speaking?{...e.look,gesturing:true,bossPose:pose}:e.look;
           const bob=speaking && e.look.theatricalBoss?(pose===2?-1:0):0;
           const speakingNow=talk.who&&curLine().who===e.name;
-          Sprites.person(ctx,e.px+sway,e.py+bob,e.dir,f,{...look,
+          Sprites.person(ctx,e.px+sway,e.py+bob,e.dir,f,{...look,closeUp:e===talk.who,
             blink:(t+e.id*.83)%3.8<.13,speaking:speakingNow&&Math.sin(t*24)>0,
             friendlySmile:(shift.s.friends[e.name]||0)>=3||look.friendlySmile,
             floorLight:Math.round(Math.sin(t*.42+e.px/160)*4)/4});
@@ -878,25 +993,17 @@
     if(!story.arriving())drawPlayer(t);
     ctx.globalAlpha = 1;
 
-    // The gas canopy roof sits above everything on the ground.
-    for(const p of props)if(p.type==="gasCanopy"&&p.x*TS<cx+wide&&(p.x+p.size.w)*TS>cx&&p.y*TS<cy+high&&(p.y+p.size.h)*TS>cy){
-      const under=player.x>p.x*TS&&player.x<(p.x+p.size.w)*TS&&player.y>p.y*TS&&player.y<(p.y+p.size.h+1)*TS;
-      ctx.globalAlpha=under?.55:1;ctx.drawImage(Tiles.propImage("gasCanopy"),p.x*TS,p.y*TS);ctx.globalAlpha=1;
+    // The numbered placards are attached to the racks.
+    for(const sg of M.signs || []){
+      if(sg.kind!=="rackNumber")continue;
+      const x=sg.x*TS,y=sg.y*TS;
+      if(x>cx-20 && x<cx+wide+20 && y>cy-10 && y<cy+high+60)
+        Sprites.rackNumber(ctx,sg.text,sg.x,sg.y);
     }
-
-    // 4) hanging signs, talk markers and name tags on top
-    (M.signs || []).forEach(sg => {
-      const sx = sg.x*TS, sy = sg.y*TS;
-      if (sx > cx - 200 && sx < cx + wide + 200 && sy > cy - 40 && sy < cy + high + 40) Sprites.sign(ctx, sg.text, sg.x, sg.y, sg.kind);
-    });
     const near = state === "play" && !talk.who ? nearestNpc() : null;
     for (const st of stations){
       if(st.marker==="hotdog"&&!shift.s.ticket)continue;
       const x = Math.round(st.px), y = Math.round(st.py) - (st.marker==="kiosk"?22:st.marker==="hotdog"?14:92) + Math.round(Math.sin(t*3) * 3);
-      if (st.marker === "hotdog"&&st!==near){
-        ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(x - 15, y + 16, 30, 3);
-        Sprites.hotdog(ctx, x - 14, y - 6, 2);
-      }
       if (st.marker === "whiteMonster") Sprites.energyDrink(ctx, x - 8, y - 13, 2);
       if (st === near&&st.marker!=="hotdog"){
         ctx.fillStyle = "#16171c"; ctx.fillRect(x - 14, y - 30, 28, 18);
@@ -905,20 +1012,20 @@
       }
     }
     for (const n of npcs){
-      const x = Math.round(n.px), y = Math.round(n.py) - 54;
+      const x = Math.round(n.px), y = Math.round(n.py) - 60;
       if (n === near){
         ctx.fillStyle = "#16171c"; ctx.fillRect(x - 14, y - 12, 28, 18);
         ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 12, y - 10, 24, 14); ctx.fillRect(x - 4, y + 4, 6, 4);
         ctx.fillStyle = "#16171c"; ctx.fillRect(x - 8, y - 4, 4, 4); ctx.fillRect(x - 2, y - 4, 4, 4); ctx.fillRect(x + 4, y - 4, 4, 4);
-      } else if (!n.talked){
-        const bob = Math.round(Math.sin(t*4 + n.id) * 3);
-        ctx.fillStyle = "#16171c"; ctx.fillRect(x - 4, y - 10 + bob, 9, 18);
-        ctx.fillStyle = "#f2b33d"; ctx.fillRect(x - 2, y - 8 + bob, 5, 8); ctx.fillRect(x - 2, y + 2 + bob, 5, 4);
       }
-      if (n.nameTag) Sprites.nameTag(ctx, n.name.toUpperCase(), x, y - 26*(n.look.heightScale || 1));
+      if (!talk.who && n.nameTag && (n===near || Math.hypot(player.x-n.px,player.y-n.py)<5*TS)){
+        Sprites.nameTag(ctx,n.name,x,y-(n===near?23:12)*(n.look.heightScale||1));
+      }
       if(n.bubble)Sprites.thought(ctx,n.bubble,x,y-38);
     }
     story.draw(ctx,t);
+    drawCarDoor(t);
+    {const c=state==="play"&&!nearestNpc()&&nearCar();if(c)Sprites.nameTag(ctx,c.who.toUpperCase()+"'S DOOR",c.hx+c.side*4,CAR_Y*TS+6,"#c68a1f");}
     if(!focus){floor.draw(ctx,t);jobs.draw(ctx);}
     for(const [x,y] of [[111,24],[113,35]])if(shift.near(x,y,5))
       Sprites.nameTag(ctx,staffAccess?"STAFF • OPEN":"STAFF • TALK",x*TS,y*TS-12,"#23536b");
@@ -930,7 +1037,7 @@
     light.addColorStop(0,"#ffefb508");light.addColorStop(1,"#08152945");
     ctx.fillStyle=light;ctx.fillRect(0,0,VW,VH);
     if(!focus)home.sky(ctx,VW,VH,t,outside());
-    // After dark the lot poles, gas canopy and storefront throw warm pools of light.
+    // After dark the lot poles and storefront throw warm pools of light.
     const night=outside()?home.dark():0;
     if(night>.15&&!focus){
       // Circles in map coordinates, so a pool never shows a square edge.
@@ -943,7 +1050,6 @@
       };
       for(const p of props){
         if(p.type==="lightPole")pool((p.x+.5)*TS,(p.y+.5)*TS,7*TS,.55*night);
-        if(p.type==="gasCanopy")for(let i=0;i<4;i++)pool((p.x+5+i*11)*TS,(p.y+8)*TS,9*TS,.5*night);
       }
       for(let x=4;x<112;x+=9)pool(x*TS,88.5*TS,5*TS,.32*night);
       pool(116*TS,85*TS,8*TS,.5*night);
@@ -954,10 +1060,13 @@
   function drawPlayer(t){
     const look={...playerLook,pushingCarts:shift.cartCount()>0,widthScale:driving?1:1.2,heightScale:driving?1:1.24,blush:blush>0,bulky:boostKind==="energy"&&boostT>0,
       blink:t%4<.14,speaking:!!talk.who&&curLine().who===P.name&&Math.sin(t*24)>0,
-      floorLight:Math.round(Math.sin(t*.42+player.x/160)*4)/4};
+      floorLight:Math.round(Math.sin(t*.42+player.x/160)*4)/4,headScale:driving?1.3:1.12};
     if (!driving){
       const shiver = cold ? Math.sin(coldTime*35)*.9 : 0;
-      Sprites.person(ctx, player.x+shiver, player.y-(player.moving?Math.sin(player.anim*Math.PI/20)**2*1.8:0), player.dir, player.moving ? Math.floor(player.anim/10) % 4 : 0, look);
+      // In a conversation, keep Preston's head from covering a partner standing right above or below.
+      const p=talk.who,dy=p&&Math.abs(p.px-player.x)<30?player.y-p.py:99;
+      const gap=Math.abs(dy)<50?(dy>=0?1:-1)*(50-Math.abs(dy)):0;
+      Sprites.person(ctx, player.x+shiver, player.y+gap-(player.moving?Math.sin(player.anim*Math.PI/20)**2*1.8:0), player.dir, player.moving ? Math.floor(player.anim/10) % 4 : 0, look);
       if(cold){
         // A little puff of breath fades as it drifts away from his face.
         const phase = (coldTime % 2.4)/2.4;
@@ -987,30 +1096,69 @@
       g.fillStyle = out===1?"#4c535d":out===2?"#b4b0a6":Tiles.MINI[grid[ty][tx]] || "#cdc9c1"; g.fillRect(tx*MINI, ty*MINI, MINI, MINI);
     }
     props.forEach(p => {
-      if(p.type==="gasCanopy"){g.fillStyle="#e3183755";g.fillRect(p.x*MINI,p.y*MINI,p.size.w*MINI,p.size.h*MINI);return;}
       g.fillStyle = p.type.startsWith("car:")?(p.type.split(":")[2]||"#d9dde0"):p.type==="oakIsland"?"#4f7a45":p.type==="lightPole"?"#4c535d":p.type==="redCar"?"#b75247":p.type==="blueCar"?"#75a6ce":p.type==="checkoutLane"?"#b94339":p.type==="cartCorral"?"#607e84":p.type==="foodCourtTable"?"#358480":p.type === "employeeLocker" ? "#8d9598" : p.type === "refrigeratedShelf" ? "#246bdf" : p.type === "groceryShelf" ? "#ff920d" : "#f2b33d";
       g.fillRect(p.x*MINI, p.y*MINI, p.size.w*MINI, p.size.h*MINI);
     });
   }
-  let siteView=false;
+  const routePicker=$("mapRoute");
+  const destinations=[
+    ["Food court kiosk",116,52],["Order pickup",110,51],["Checkout",103,45],
+    ["Membership",113,68],["Tire Center",121,62],["Produce",40,82],
+    ["Bakery",20,81],["Freezers",45,60],["Receiving",7,66],["Stock cooler",9,51],["Rear restroom",5,79],["Break room",114,24],
+    ["Electronics",93,81],["Major Appliances",103,82],["Entrance",116,86],["Tacoma",110,95]
+  ];
+  for(const [name,x,y] of destinations){
+    const option=document.createElement("option");
+    option.textContent=name;option.value=x+","+y;routePicker.appendChild(option);
+  }
+  let siteView=false, route=[], lastOrigin="";
+  routePicker.onchange=()=>{lastOrigin="";siteView=false;drawMini();};
+  function directions(g,unit){
+    if(!routePicker.value)return;
+    const origin=[Math.floor(player.x/TS),Math.floor((player.y-2)/TS)];
+    if(String(origin)!==lastOrigin){
+      lastOrigin=String(origin);
+      route=floor.walkingPath(origin,routePicker.value.split(",").map(Number));
+    }
+    g.save();
+    if(unit===MINI&&route.length){
+      g.beginPath();
+      g.moveTo(player.x*unit/TS,player.y*unit/TS);
+      for(const [x,y] of route)g.lineTo((x+.5)*unit,(y+.5)*unit);
+      g.lineJoin="round";g.lineCap="round";
+      g.lineWidth=26;g.strokeStyle="#073753";g.stroke();
+      g.lineWidth=14;g.strokeStyle="#57fff1";g.stroke();
+      g.restore();return;
+    }
+    route.forEach(([x,y],i)=>{
+      const size=unit*(i===route.length-1 ? .88 : .44);
+      const left=(x+.5)*unit-size/2,top=(y+.5)*unit-size/2;
+      g.fillStyle="#073753";g.fillRect(left,top,size,size);
+      g.fillStyle="#57fff1";g.fillRect(left+1,top+1,size-2,size-2);
+    });
+    g.restore();
+  }
   $("site").onclick=()=>{siteView=true;drawMini();};
   $("indoors").onclick=()=>{siteView=false;drawMini();};
   function drawMini(){
     $("site").setAttribute("aria-pressed",String(siteView));
     $("indoors").setAttribute("aria-pressed",String(!siteView));
-    $("cartLegend").textContent=shift.s.job===0||shift.s.job===1?"Carts "+shift.s.collected.length+"/10":"Carts";
+    $("cartLegend").textContent=shift.s.job===0||shift.s.job===1?"Carts "+shift.s.carts+"/10":"Carts";
     const c = $("mini"), g = c.getContext("2d");
     const r = $("stage").getBoundingClientRect();
-    const k = Math.min(Math.min(r.width - 40, 900) / miniBase.width, (r.height - 175) / miniBase.height);
-    c.width = miniBase.width; c.height = miniBase.height;
-    c.style.width = Math.floor(miniBase.width * k) + "px"; c.style.height = Math.floor(miniBase.height * k) + "px";
+    routePicker.hidden=siteView;
+    c.width=siteView?680:miniBase.width;
+    c.height=siteView?510:miniBase.height;
+    const k=Math.min(Math.min(r.width-40,900)/c.width,(r.height-(siteView?175:220))/c.height);
+    c.style.width=Math.floor(c.width*k)+"px"; c.style.height=Math.floor(c.height*k)+"px";
     if(siteView){
       g.save();g.scale(c.width/680,c.height/510);drawSite(g,player,shift);g.restore();return;
     }
     g.drawImage(miniBase, 0, 0);
+    directions(g,MINI);
     g.textAlign="center";g.textBaseline="middle";g.lineJoin="round";
     g.font="bold 28px Arial";g.lineWidth=7;g.strokeStyle="#162743";g.fillStyle="white";
-    for(const [name,x,y] of [["Receiving",13,9],["Pharmacy",92,13],["Optical",102,20],["Deli",19,35],["Meat",12,53],["Bakery",17,76],["Produce",38,81],["Grocery",65,16],["Clothing",64,37],["Drinks",61,55],["Freezers",43,60],["Electronics",90,82],["Checkout",95,47],["Food court",115,57],["Tires",124,43],["Entrance",119,74],["Return",105,88]]){
+    for(const [name,x,y] of [["Receiving",8,66],["Cooler",9,51],["Restroom",5,83],["Water",6,16],["Pharmacy",92,13],["Optical",102,20],["Deli",19,35],["Meat",21,65],["Bakery",20,79],["Produce",38,81],["Grocery",65,16],["Clothing",64,37],["Drinks",61,55],["Freezers",43,60],["Electronics",90,82],["Appliances",105,78],["Membership",115,66],["Checkout",95,47],["Food court",115,57],["Tires",124,43],["Entrance",119,74],["Return",105,88]]){
       g.strokeText(name,x*MINI,y*MINI);g.fillText(name,x*MINI,y*MINI);
     }
     const u = 1 / k, s = MINI / TS;
@@ -1052,6 +1200,8 @@
     $("hud").hidden = s !== "play";
     $("creator").hidden=s!=="creator";
     $("restoreHud").hidden=s!=="play"||!cinematic;
+    $("breakScene").hidden=s!=="break";
+    $("carScene").hidden=s!=="car";
     $("cinema").hidden=s!=="cinema";
     if(s==="record"){
       $("toggleStory").hidden=home.active();
@@ -1116,7 +1266,7 @@
     } else acc = 0;
     if(state==="play")stockTime+=frame;
     focus=story.camera(frame);
-    zoom+=((focus?.zoom||shift.s.zoom||1.15)-zoom)*(1-Math.exp(-6*frame));
+    zoom+=((focus?.zoom||(talk.who?conversationZoom():shift.s.zoom||1.15))-zoom)*(1-Math.exp(-6*frame));
     const music=state==="play"&&home.road()&&!shift.s.disconnected&&!shift.s.paused&&shift.s.radio!==3;
     radio.tick(music);
     if(music&&shift.s.sing&&(singTime-=frame)<0){
@@ -1126,7 +1276,9 @@
     const wide=touchUI.matches&&["road","district","window","gym","diner"].includes(home.p.place);
     if(wide!==wideTrip){wideTrip=wide;resize();}
     if(state==="play")displayTrip();
-    if(state==="title"&&touchUI.matches)intro(now);
+    if(state==="break")breakRoom.tick(frame);
+    else if(state==="car")carScene.tick(frame);
+    else if(state==="title"&&touchUI.matches)intro(now);
     else render(now / 1000);
     if(state==="play"&&wrist>0){wrist-=frame;drawWrist();}
     if(music&&shift.s.sing&&!home.p.reverse){
@@ -1142,8 +1294,10 @@
   resetGame(savedProgress);
   let throttle=0;
   const shift=createShift({saved:savedProgress?.shift,player,people:npcs,lift:vehicles[0],driving:()=>driving,toast,save:saveProgress});
+  const breakRoom=createBreakRoom({setState,playerLook,people:npcs});
+  const carScene=createCarScene({setState,playerLook,people:npcs,onEnd:closeCar});
   const floor=createFloor(shift,player,isSolid);
-  const lotLife=M.lot?createLotLife({lot:M.lot,player,cart:floor.cart,dark:()=>home.dark()}):null;
+  const lotLife=M.lot?createLotLife({lot:M.lot,player,cart:floor.cart,dark:()=>home.dark(),carts:shift.carts}):null;
   const story=shift.story=createStory({shift,people:npcs,playerLook,save:saveProgress,setState,toast});
   // Older saves may contain an entire edited outfit. Keep only the joke.
   delete shift.s.look;
@@ -1153,11 +1307,13 @@
   const outfits={
     classic:{},western:{shirt:"#202127",stripes:null,pants:"#36577e",shoes:"#633a23",western:true},
     navy:{shirt:"#203f63",stripes:null,pants:"#b5966d",shoes:"#503624"},
-    gym:{shirt:"#688487",stripes:null,pants:"#363943",shoes:"#eff1f3",badge:false}
+    gym:{shirt:"#688487",stripes:null,pants:"#363943",shoes:"#eff1f3",badge:false},
+    // Preston's latest look: sweater vest, tie, slacks and shiny suit shoes.
+    grandpa:{shirt:"#ece6d4",stripes:null,vest:"#8a6a45",tie:"#6b2737",pants:"#57534c",shoes:"#0d0d10",dressShoes:true}
   };
   function dressed(choice,fuzz){
-    const automatic=shift.s.day%3===2?"western":"classic";
-    return {...dailyLook,western:false,peachFuzz:!!fuzz,...(outfits[choice]||outfits[automatic])};
+    const automatic=["classic","grandpa","western"][shift.s.day%3];
+    return {...dailyLook,western:false,dressShoes:false,tie:null,peachFuzz:!!fuzz,...(outfits[choice]||outfits[automatic])};
   }
   function dress(){
     if(dressedDay===shift.s.day)return;
@@ -1193,6 +1349,14 @@
     else if(state==="play"&&!talk.who)phone.open();
   }
   $("phoneBtn").onclick=showPhone;
+  function exitTruck(){
+    if(state!=="play"||!home.road())return;
+    if(!home.exitTruck()){toast("Brake to a stop before getting out.");return;}
+    $("dashKeys").hidden=true;
+    $("toast").hidden=true;
+    Input.reset();
+  }
+  $("exitTruck").onclick=exitTruck;
   $("gear").onclick=home.gear;
   $("leftSignal").onclick=()=>City.signal(home.p,-1);
   $("rightSignal").onclick=()=>City.signal(home.p,1);
@@ -1216,6 +1380,11 @@
     }
     $("restoreHud").hidden=!cinematic;
     $("dashKeys").hidden=!home.road();
+    if(home.road()){
+      const button=$("exitTruck");
+      button.textContent=(touchUI.matches?"":"F • ")+(home.p.distance>0?"Return & exit":"Get out");
+      button.setAttribute("aria-label",home.p.speed>0?"Brake to a stop to get out":button.textContent);
+    }
     const gear=home.p.reverse?"D":"R";
     $("gear").textContent=touchUI.matches?gear:"V • "+gear;
     $("radioBtn").hidden=!home.road();
@@ -1226,12 +1395,12 @@
       let prompt=home.prompt();
       if(touchUI.matches)prompt=prompt.replace("Space",home.p.parking?"PARK":"USE").replace("V drive","D to drive").replace("Hold →","Drag right");
       $("task").textContent=prompt;
-      $("talkBtn").textContent=home.road()?(home.p.parking?"PARK":"HORN"):"USE";
+      $("talkBtn").textContent=home.road()?(home.p.parking?"PARK":home.p.speed===0?"GET OUT":"HORN"):"USE";
       $("talkBtn").setAttribute("aria-label",$("talkBtn").textContent);
     }
     $("keyhint").style.display=home.road()?"none":"";
-    $("keyhint").textContent=home.p.place==="window"?"D to pull forward · Space to interact":home.active()?(home.road()?"W accelerate · S brake · A/D steer · Space horn":"WASD to walk · Space to use"):
-      atTruck()?"Space to drive to "+City.stops[shift.s.destination??1]+" · F for work":"WASD to walk · Space to talk · M map · H hide HUD";
+    $("keyhint").textContent=home.p.place==="window"?"D to pull forward · Space to interact":home.active()?(home.road()?"W accelerate · S brake · A/D steer · F get out · Space horn":"WASD to walk · Space to use"):
+      canSit()?"Space to sit with Borhan, Carlos and Omar":atTruck()?"Space to drive to "+City.stops[shift.s.destination??1]+" · F for work":"WASD to walk · Space to talk · M map · H hide HUD";
   }
   $("stone-oak").onclick=()=>{
     if(driving)return;
@@ -1247,7 +1416,7 @@
   function preview(){
     const g=$("preview").getContext("2d");
     g.clearRect(0,0,800,430);g.save();g.imageSmoothingEnabled=false;
-    g.scale(8.7,8.7);Sprites.person(g,22,47,"down",0,draft);g.restore();
+    g.scale(8.2,8.2);Sprites.person(g,23,51.5,"down",0,draft);g.restore();
     drawA168(g,592,215,1.78,shift.s.minutes,shift.s.day);
     $("fuzz").textContent=draft.peachFuzz?"Mustache • three hairs":"Mustache • clean shaven";
   }
@@ -1263,11 +1432,13 @@
     setState(returnScreen);saveProgress(true);
   };
   function work(){
+    if(state==="play"&&home.road()){exitTruck();return;}
     if(state!=="play"||talk.who||home.active())return;
     if(story.active()){if(driving)toast("Hop off to help Lou");else story.work();return;}
     if(shift.s.assignment){
+      const takingBreak=shift.s.assignment.id===8&&shift.s.assignment.stage&&canSit();
       if(driving)toast("Hop off the forklift first.");
-      else jobs.work();
+      else if(jobs.work()&&takingBreak&&!shift.s.assignment)breakRoom.start();
       return;
     }
     shift.work();
@@ -1279,6 +1450,8 @@
   $("work").onclick=work;
   $("badge").onclick=$("resume").onclick=badge;
   addEventListener("keydown",e=>{
+    if(state==="break"){if(e.code==="Escape")breakRoom.leave();return;}
+    if(state==="car"){if(e.code==="Escape")carScene.shut();return;}
     if(state==="play"&&["Equal","Minus"].includes(e.code))adjustZoom(e.code==="Equal" ? .1 : -.1);
     if(!e.repeat&&(e.code==="KeyP"||e.code==="Escape"&&state==="phone"))showPhone();
     if(state==="play"&&!talk.who&&!e.repeat){
@@ -1311,8 +1484,8 @@
   Game.debug = {
     teleport(x, y){ player.x = (x + .5) * TS; player.y = (y + 1) * TS - 2; cam.x = player.x - VW/2; cam.y = player.y - WORLD_VH/2; },
     where(){ return { x: Math.floor(player.x / TS), y: Math.floor((player.y - 2) / TS) }; },
-    phone, foodCourt, jobs, home, story, shift, floor, render, step, lotLife, get state(){ return state; }, get cold(){ return cold; }, get thought(){ return thought; },
+    phone, foodCourt, breakRoom, jobs, home, story, shift, floor, render, step, lotLife, cars:{list:CARS,open:c=>openCar(typeof c==="string"?CARS.find(x=>x.who===c):c),door:carDoor,near:()=>nearCar(),get scene(){return carScene;}}, get state(){ return state; }, get cold(){ return cold; }, get thought(){ return thought; },
     blocked, footprint, move: moveEntity, get vehicles(){ return vehicles; }, get driving(){ return driving; },
-    get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, talk: () => action(),
+    get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, get look(){ return playerLook; }, talk: () => action(),
   };
 })();

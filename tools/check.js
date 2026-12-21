@@ -50,6 +50,12 @@ assert(!debug.blocked(debug.player.x,debug.player.y,debug.player),'Invalid playe
 for(const n of debug.people) assert(!debug.blocked(n.px,n.py,n),`Invalid employee spawn ${n.name}`);
 for(const v of debug.vehicles) assert(!debug.blocked(v.px,v.py,v),`Invalid vehicle spawn ${v.name}`);
 // Flood fill the approved layout; stations may occupy solid counters, so check approach range.
+assert(map.lot.tacoma && !map.lot.gas);
+assert(map.props.some(p=>p.type.startsWith("car:jetta:")&&p.x===105&&p.y===93));
+for(const y of [7,11]){
+  assert(map.lot.stalls.some(s=>s.y===y&&s.x>=141&&!s.corral));
+  assert(map.props.some(p=>p.y===y&&p.x>=141&&p.type.startsWith("car:")));
+}
 const start=[map.start.x,map.start.y], reached=new Set([start.join(',')]), queue=[start];
 for(let i=0;i<queue.length;i++) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
   const [x,y]=[queue[i][0]+dx,queue[i][1]+dy], key=x+','+y;
@@ -57,7 +63,7 @@ for(let i=0;i<queue.length;i++) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]
   reached.add(key);queue.push([x,y]);
 }
 for(const [name,x,y] of [
-  ['Receiving',11,12],['Charging',8,29],['Paper',22,17],['Seafood',32,55],
+  ['Receiving',7,66],['Stock cooler',9,51],['Charging',7,64],['Water',6,17],['Rear restroom',5,83],['Paper',22,17],['Seafood',32,55],
   ['Freezers',45,60],['Holiday',62,64],['Housewares',81,60],['Grocery',58,78],
   ['Jewelry',83,76],['Electronics',93,81],['Appliances',103,82]
 ]) assert(reached.has(x+','+y), `Unreachable department: ${name}`);
@@ -74,23 +80,33 @@ for(let x=4;x<=15;x++){
   for(const y of [41,42,43])assert.equal(map.tiles[y][x], 'S', 'Dairy / Deli divider wastes floor space');
   assert.equal(map.tiles[44][x], 'Z', 'Dairy and Deli must share one wall');
 }
-for(let x=4;x<=27;x++){
+// Meat and Bakery start at the wall that separates them from Receiving (x:13).
+for(let x=14;x<=27;x++){
   for(const y of [56,57,58]){
     if(x===17)assert.equal(map.tiles[y][x], 'h');
     else assert.notEqual(map.tiles[y][x], 'Z', 'Deli / Meat divider wastes floor space');
   }
-  assert.equal(map.tiles[59][x], x>=26||x===6||x===7?'M':x>=17?'h':'Z', 'Deli and Meat must share one wall with connecting doors');
+  assert.equal(map.tiles[59][x], x>=26||x===15||x===16?'M':x>=17?'h':'Z', 'Deli and Meat must share one wall with connecting doors');
 }
 for(let y=60;y<=73;y++)assert.equal(map.tiles[y][28], y>=72?'M':'j', 'Meat frontage must end with an east-side door near Bakery');
 assert.equal(map.tiles[74][28], 'M', 'Wall block beside the east Meat door must leave its opening visible');
-for(let x=4;x<=27;x++){
+for(let x=14;x<=27;x++){
   for(const y of [71,72,73])assert.equal(map.tiles[y][x], '.', 'Meat / Bakery divider wastes floor space');
   assert.equal(map.tiles[74][x], 'Z', 'Meat and Bakery must share one wall');
 }
 
 for(let x=3;x<=46;x++)assert.equal(map.tiles[87][x], 'W', 'South exterior must use the normal khaki wall');
 // Produce cannot lead around the shelf end into the strip behind Bakery.
-for(let x=3;x<=28;x++)assert(!reached.has(x+',86'), 'Produce allows walking behind bakery shelves');
+for(let x=14;x<=28;x++)assert(!reached.has(x+',86'), 'Produce allows walking behind bakery shelves');
+// Receiving sits behind Deli, Meat and Bakery; the old northwest dock is sales floor.
+for(let y=59;y<=86;y++)assert.equal(map.tiles[y][13], y===67||y===68?'M':'Z', 'Receiving needs its own wall behind Meat and Bakery');
+for(const y of [64,70,75])assert.equal(map.tiles[y][2],'D','Receiving dock doors belong on the west wall');
+// The stock cooler stays behind Deli, with doors into Receiving and Meat.
+assert(map.tiles.slice(45,59).reduce((n,row)=>n+[...row.slice(4,17)].filter(c=>c==='S').length,0)>=150,'Stock cooler must keep its cold floor');
+assert(JSON.stringify(map.coldRooms)==='[{"x":4,"y":45,"w":13,"h":14}]','Stock cooler must be the cold room');
+for(let x=3;x<=12;x++)assert.equal(map.tiles[59][x], x===6||x===7?'M':'Z', 'Cooler wall must open into Receiving');
+for(let y=3;y<=34;y++)assert.equal(map.tiles[y][2],'W','The northwest sales floor has no dock doors');
+assert(reached.has('5,83')&&reached.has('7,66')&&reached.has('9,52'),'Receiving and its restroom must be reachable through Deli');
 assert(reached.has('30,86'), 'Closing Bakery must preserve Produce access');
 for(const type of ['bakeryFascia']){
   const fixture=map.props.find(p=>p.type===type);
@@ -114,7 +130,7 @@ assert(reached.has('30,56'),'Rotisserie frontage must have a clear member approa
 for(let x=18;x<=27;x++)assert.equal(map.tiles[54][x], x===25||x===26?'M':'h', 'Rotisserie must form the marked small Deli room');
 
 // Bakery stock is visible over a low, solid counter rather than a white wall.
-for(let x=4;x<=27;x++)assert.equal(map.tiles[85][x], 'G', 'Bakery south frontage must be low pastry displays');
+for(let x=14;x<=27;x++)assert.equal(map.tiles[85][x], 'G', 'Bakery south frontage must be low pastry displays');
 // Produce's south face uses low fresh-produce bins, with walkable gaps.
 for(let x=29;x<=45;x++)assert.notEqual(map.tiles[85][x], 'Z', 'Produce south wall hides stock');
 for(const x of [30,33,37,41])assert(reached.has(x+',85'), 'Produce bins block a south approach');
@@ -139,6 +155,11 @@ for(const n of debug.people){
   if(n.name==='Carlos')assert(n.madT>0,'Carlos must get angry as soon as conversation starts');
   for(let i=0;i<n.lines.length*2;i++) debug.talk();
   assert(element('dialog').hidden,`Cannot close conversation with ${n.name}`);
+  if(n.name==='JR'){
+    assert.equal(n.dir,'right');
+    assert.equal(map.tiles[85][3],'t','JR uses the night-merch restroom in Receiving');
+    assert(reached.has('5,82') && reached.has('5,79'));
+  }
   if(n.name==='Amanda'){
     assert.equal(debug.thought,"TORTA!",'Amanda conversation must trigger first thought');
     debug.step(4.1);
@@ -261,7 +282,7 @@ assert(Game.debug.cold, 'Preston must feel cold in the stock cooler');
 assert(Game.debug.thought && element('toast').textContent.includes(Game.debug.thought), 'Cooler entry needs a visible cold complaint');
 Game.debug.step(5);Game.debug.step(20);
 assert(Game.debug.thought, 'Staying in the cooler needs another complaint');
-Game.debug.teleport(10,60);Game.debug.step(.02);
+Game.debug.teleport(10,62);Game.debug.step(.02);
 assert(!Game.debug.cold, 'Preston must warm up after leaving the cooler');
 assert.equal(Game.debug.thought,null,'Cold complaint must clear after leaving');
 let actions=0;Input.onAction=()=>actions++;
@@ -272,6 +293,35 @@ saved.clear();
 new vm.Script(fs.readFileSync(path.join(www,'js/game.js'),'utf8')).runInContext(sandbox);
 element('startBtn').onclick();
 const sim=Game.debug, shift=sim.shift;
+// Borhan eats lunch in his Altima: opening the door starts the "smells like Indian" scene.
+sim.teleport(101,94);sim.step(.02);
+sim.player.dir='left';
+assert.equal(sim.cars.near()?.who,'Borhan','The gap beside the Altima must reach its driver door');
+sim.player.dir='right';
+assert.equal(sim.cars.near()?.who,'Carlos','The same gap must reach the Gladiator passenger door when facing it');
+sim.teleport(104,94);
+assert.equal(sim.cars.near()?.who,'Omar','The gap beside the Jetta must reach its passenger door');
+sim.teleport(101,94);sim.player.dir='left';
+sim.cars.open('Borhan');
+assert.equal(sim.state,'car','Opening the Altima must move the camera inside the car');
+assert(!element('carScene').hidden&&element('dialog').hidden,'The car scene uses its own first-person view');
+const scene=sim.cars.scene;
+scene.tick(.5);sim.talk();
+assert.equal(element('carName').textContent,'Preston');
+assert.equal(element('carLine').textContent,'Smells like Indian!','Preston must react to the smell first');
+assert(!/[\u3040-\u30ff]/.test(sim.cars.list.map(c=>c.sfx+c.title+c.intro).join('')),'Car scenes must not use Japanese text');
+for(let i=0;i<10&&!scene.closing;i++)sim.talk();
+assert(scene.closing,'The last line must close the door');
+scene.tick(.5);scene.tick(.5);
+assert.equal(sim.state,'play','Closing the door must return to the lot');
+sim.step(.6);assert(sim.cars.door.open<.1,'Borhan must shut the door after the talk');
+for(const who of ['Carlos','Omar']){
+  sim.cars.open(who);assert.equal(sim.state,'car');
+  for(let i=0;i<10&&!scene.closing;i++)sim.talk();
+  scene.tick(.5);scene.tick(.5);
+  assert.equal(sim.state,'play',who+' car scene must end');
+  sim.step(1);
+}
 assert.equal(shift.s.cash,10000);
 const legacy=sandbox.createShift({saved:{cash:37},people:[]}).s;
 assert.equal(legacy.cash,10037);
@@ -284,19 +334,28 @@ const jobAt=(x,y,expected)=>{
 };
 sim.render(0);
 jobAt(114,91,0);
-const locations=shift.remaining();
-assert.equal(locations.length,10);
-for(const [i,[x,y]] of locations.entries()){
-  jobAt(x,y,i===9?1:0);
-  assert.equal(shift.cartCount(),i+1);
-  assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.collected.length,i+1);
-  assert.equal(shift.remaining().length,9-i);
-  if(i===0)jobAt(x,y,0);
+// Carts are collected only from the lot corrals, then nested at the entrance.
+assert(shift.carts.corrals.length>=2,'The lot needs cart corrals');
+for(let i=0;i<10&&shift.s.job===0;i++){
+  const [,x,y]=shift.target(),before=shift.cartCount();
+  const corral=shift.carts.corrals.find(c=>c.x===x&&c.y+8===y);
+  assert(corral,'Cart pickups must be at a corral');
+  const inCorral=shift.carts.count(corral);
+  jobAt(x,y,before+inCorral>=10?1:0);
+  assert.equal(shift.cartCount(),Math.min(10,before+inCorral));
+  assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.carts,shift.cartCount());
   sim.render(.4);
 }
+assert.equal(shift.s.job,1);assert.equal(shift.cartCount(),10);
 element("mapBtn").onclick();element("site").onclick();element("indoors").onclick();element("closeMap").onclick();
+const frontBefore=shift.s.frontCarts;
 jobAt(114,91,2);
 assert.equal(shift.cartCount(),0);
+assert.equal(shift.s.frontCarts,Math.min(32,frontBefore+10),'Returned carts must be nested at the entrance');
+// Members refill corrals and take carts from the front.
+const someCorral=shift.carts.corrals[0],inside=shift.carts.count(someCorral);
+shift.carts.deposit(someCorral);assert.equal(shift.carts.count(someCorral),Math.min(16,inside+1));
+const front=shift.s.frontCarts;shift.carts.take();assert.equal(shift.s.frontCarts,Math.max(0,front-1));
 for(const [name,expected] of [['Borhan',3],['Carlos',5]]){
   const n=sim.people.find(n=>n.name===name);
   sim.teleport(98,Math.floor(n.py/32));sim.talk();
@@ -315,8 +374,9 @@ for(const [y,expected] of [[76,6],[63,7],[76,8],[63,9],[72,10]]){
 }
 sim.talk();assert(!sim.driving);
 jobAt(110,36,-1);assert(shift.s.cash>0&&shift.s.day===2);
-element('work').onclick();assert.equal(shift.s.job,0);assert.equal(shift.remaining().length,10);
-assert(sim.blocked(109*32,95*32,sim.player),'Parked Tacoma should block walking through the truck');
+element('work').onclick();assert.equal(shift.s.job,0);assert.equal(shift.cartCount(),0);
+assert(shift.carts.corrals.reduce((n,c)=>n+shift.carts.count(c),0)>=10,'A new shift needs at least 10 carts in the corrals');
+assert(sim.blocked(109*32,95*32,sim.player),'Parked Tacoma should block walking through the car');
 element('toast').hidden=true;
 let peak=0;
 for(let i=0;i<2400;i++){
@@ -326,11 +386,15 @@ assert(peak>4,'Rush should grow checkout line');
 assert(element('toast').hidden,'Unexpected announcement during two minutes of shopping traffic');
 // July side story uses its own checkpoints and keeps the regular shift intact.
 element('badge').onclick();element('edit').onclick();
+element('outfit').value='grandpa';element('outfit').onchange();element('applyLook').onclick();
+assert(sim.look.dressShoes&&sim.look.tie,'The grandpa outfit needs suit shoes and a tie');
+element('edit').onclick();
 element('outfit').value='western';element('outfit').onchange();
 element('fuzz').onclick();element('applyLook').onclick();
 assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.outfit,"western");
 element('edit').onclick();element('outfit').value='gym';element('outfit').onchange();element('cancelLook').onclick();
 assert.equal(shift.s.outfit,'western');
+assert(!sim.look.dressShoes&&!sim.look.tie,'Changing out of the grandpa outfit drops the suit shoes and tie');
 assert(shift.s.peachFuzz&&Game.player.look.casio);
 element('toggleStory').onclick();
 assert(sim.story.active());assert(!element('cinema').hidden);
@@ -406,6 +470,21 @@ pickup.teleport(110,51);pickup.render(2);pickup.talk();
 for(let i=0;i<8&&!element('dialog').hidden;i++)pickup.talk();
 assert.equal(pickup.hotdogs,1);assert.equal(pickup.shift.s.energy,100);
 assert.equal(pickup.shift.s.ticket,undefined);assert.equal(pickup.shift.s.tray,undefined);
+for(const option of element("mapRoute").children){
+  if(!option.value)continue;
+  const steps=pickup.floor.walkingPath([110,51],option.value.split(",").map(Number));
+  if(option.value!=="110,51")assert.equal(String(steps.at(-1)),option.value);
+  assert(steps.every(step=>reached.has(String(step))));
+  assert(reached.has(option.value),"Blocked route "+option.textContent+" "+option.value);
+}
+pickup.teleport(116,52);pickup.talk();pickup.foodCourt.add('pepSlice');pickup.foodCourt.pay();
+const icons=[],drawIcon=sandbox.FoodCourtIcon;
+sandbox.FoodCourtIcon=(g,id)=>{icons.push(id);drawIcon(g,id);};
+pickup.teleport(110,51);pickup.render(2);pickup.talk();
+assert(icons.length&&icons.every(icon=>icon==="slicePep"),"Pizza pickup artwork "+icons);
+sandbox.FoodCourtIcon=drawIcon;
+for(let i=0;i<8&&!element('dialog').hidden;i++)pickup.talk();
+assert.equal(pickup.hotdogs,1);
 // Optional jobs can be completed without changing the main shift checklist.
 const {jobs,phone,home,shift:career}=pickup;
 const apps=element('apps');
@@ -418,6 +497,17 @@ tap("Front end");tap("Who wants lunch");
 assert.equal(career.s.inbox["Front end • Group"].length,3);
 phone.open("Camera");tap("Save photo");assert.equal(phone.page,"Gallery");phone.close();
 pickup.teleport(110,24);assert(pickup.blocked(111.5*32,24.9*32,pickup.player));
+// Space parks job equipment where Preston stands; F beside it gets back on.
+jobs.choose(6);{
+  const [,x,y]=jobs.target();pickup.teleport(x,y);element("work").onclick();
+  assert(jobs.mounted(),'Pallet jack should be mounted');
+  pickup.teleport(x+2,y);pickup.talk();
+  assert(!jobs.mounted()&&career.s.assignment.off,'Space should park the pallet jack');
+  const [,px,py]=jobs.target();assert.equal(px,x+2);assert.equal(py,y);
+  pickup.teleport(px,py);element("work").onclick();
+  assert(jobs.mounted()&&!career.s.assignment.off,'F beside the pallet jack should remount it');
+  jobs.choose(null);
+}
 for(let i=0;i<jobs.list.length;i++){
   const cash=career.s.cash;
   jobs.choose(i);
@@ -435,8 +525,31 @@ for(let i=0;i<jobs.list.length;i++){
       tap(opts[correct]);
     }
   }
+  if(i===8){
+    assert.equal(pickup.state,"break");
+    element("breakLeave").onclick();
+    assert.equal(pickup.state,"play");
+  }
   assert(!career.s.assignment,"Incomplete "+jobs.list[i][0]);
   assert.equal(career.s.cash,cash+8);
+}
+pickup.teleport(114,24);pickup.step(.02);
+assert.equal(pickup.state,"play","Walking past a table should not interrupt a shift");
+assert.equal(element("talkBtn").textContent,"SIT");
+const beforeBreak=career.s.cash;
+for(const y of [20,27]){
+  pickup.teleport(114,y);pickup.talk();
+  assert.equal(pickup.state,"break");
+  pickup.talk();
+  assert.equal(element("breakName").textContent,"Borhan");
+  const speakers=new Set();
+  for(let t=0;t<70&&pickup.state==="break";t++){
+    speakers.add(element("breakName").textContent);
+    pickup.breakRoom.tick(1);
+  }
+  assert.equal([...speakers].sort().join(),"Borhan,Break room,Carlos,Nick,Omar,Preston");
+  assert.equal(career.s.cash,beforeBreak);
+  assert.equal(pickup.state,"play");
 }
 assert.equal(career.s.job,0);
 assert(!pickup.blocked(111.5*32,24.9*32,pickup.player));

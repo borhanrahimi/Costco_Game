@@ -38,6 +38,7 @@
     <div class="keyhint" id="keyhint" hidden>Arrows or WASD to walk · Space to talk · M for map</div>
 
     <div class="dialog" id="dialog" hidden>
+      <canvas class="portrait" id="dFace" width="128" height="128" hidden></canvas>
       <img class="portrait" id="dPortrait" alt="" hidden>
       <div class="text">
           <div class="who"><span class="name" id="dName"></span><span class="role" id="dRole"></span><span class="since" id="dSince"></span></div>
@@ -67,6 +68,7 @@
 
     <div id="dashKeys" hidden>
       <button id="leftSignal" class="hudbtn">◀ Z</button>
+      <button id="exitTruck" class="hudbtn">Get out</button>
       <button id="gear" class="hudbtn">V • R</button>
       <button id="rightSignal" class="hudbtn">X ▶</button>
     </div>
@@ -103,6 +105,20 @@
         <small id="musicInfo"></small>
         <button id="resume" class="btn">Back to work</button></div>
     </div>
+    <section id="carScene" aria-label="Inside the car" hidden>
+      <canvas id="carShot" width="384" height="216" aria-label="Looking into the car through the open door"></canvas>
+      <div class="breakPanel carPanel">
+        <div aria-live="polite"><strong id="carName"></strong><p id="carLine"></p></div>
+        <div><button id="carLeave">Step back</button><button id="carNext">Next ›</button></div>
+      </div>
+    </section>
+    <section id="breakScene" aria-label="Break room" hidden>
+      <canvas id="breakShot" width="384" height="216" aria-label="Preston, Borhan, Carlos and Omar at the table"></canvas>
+      <div class="breakPanel">
+        <div aria-live="polite"><strong id="breakName"></strong><p id="breakLine"></p></div>
+        <div><button id="breakLeave">Leave</button><button id="breakNext">Next ›</button></div>
+      </div>
+    </section>
     <div id="cinema" hidden><div class="sceneText"><strong id="sceneName"></strong><p id="caption"></p><button id="nextScene" class="hudbtn">Continue ▸</button></div></div>
     <div class="overlay" id="creator" hidden><div class="card">
       <div class="eyebrow">Preston • Casio A168</div>
@@ -114,6 +130,7 @@
           <option value="western">Black shirt · jeans &amp; boots</option>
           <option value="navy">Navy polo · khakis</option>
           <option value="gym">Gym tee · joggers</option>
+          <option value="grandpa">Grandpa outfit · suit shoes</option>
         </select>
       </label>
       <button id="fuzz" class="hudbtn"></button>
@@ -122,6 +139,7 @@
     <div class="overlay" id="mapScreen" hidden>
       <div class="mapwrap">
         <div class="mapTabs"><button id="indoors">Warehouse</button><button id="site">Parking lot</button></div>
+        <select id="mapRoute" aria-label="Walking directions"><option value="">Walking directions • Off</option></select>
         <canvas id="mini"></canvas>
         <div class="legend">
           <span><i style="background:#00dcb0"></i><b id="cartLegend">Carts</b></span><span><i style="background:#ff4b3a"></i>Preston</span><span><i style="background:#ffd131"></i>Task</span>
@@ -161,8 +179,23 @@
   <script src="characters/erik.js"></script>
   <script src="characters/amanda.js"></script>
   <script src="characters/nick.js"></script>
+  <script src="characters/jr.js"></script>
   <script src="characters/mama-king.js"></script>
   <script src="characters/saniya.js"></script>
+  <script src="characters/sergio.js"></script>
+  <script src="characters/alex.js"></script>
+  <script src="characters/missy.js"></script>
+  <script src="characters/monique.js"></script>
+  <script src="characters/mary.js"></script>
+  <script src="characters/leslie.js"></script>
+  <script src="characters/jeffrey.js"></script>
+  <script src="characters/millie.js"></script>
+  <script src="characters/travis.js"></script>
+  <script src="characters/lisette.js"></script>
+  <script src="characters/gerald.js"></script>
+  <script src="characters/andrew-cassis.js"></script>
+  <script src="characters/andrew-smith.js"></script>
+  <script src="characters/david.js"></script>
 
   <!-- ===== STATIONS: things Preston can use ===== -->
   <script src="stations/food-court.js"></script>
@@ -189,6 +222,8 @@
   <script src="js/site.js"></script>
   <script src="js/lot-life.js"></script>
   <script src="js/a168.js"></script>
+  <script src="js/break-room.js"></script>
+  <script src="js/car-scene.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

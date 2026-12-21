@@ -137,7 +137,7 @@ canvas { display: block; image-rendering: auto; }
 /* Keep portraits and long existing dialogue readable on narrow phones. */
 @media (max-width: 540px) {
   .dialog { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(116px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px 20px; gap: 8px; max-height: 48%; overflow-y: auto; }
-  .dialog .portrait { width: 56px; height: 56px; }
+  .dialog .portrait { width: clamp(64px,21vw,88px); height: clamp(64px,21vw,88px); }
   .dialog .line { font-size: 16px; overflow-wrap: anywhere; }
   .dialog .name { font-size: 13px; }
   .hud { gap: 4px; font-size: 11px; }
@@ -212,6 +212,7 @@ canvas { display: block; image-rendering: auto; }
 #apps .appIcon{min-width:0;font-size:12px;white-space:pre-line;overflow-wrap:anywhere}
 #apps .appIcon::first-line{font-size:24px}
 @media(max-width:440px){.hud{left:6px;right:6px;gap:3px}#phoneBtn{padding:0 4px}#radioBtn{max-width:49px;font-size:9px}#energy{width:24px}}
+#mapRoute{padding:7px 12px;color:#142d41;background:#e8faf8;border-radius:8px;font:700 16px var(--body)}
 .mapTabs{display:flex;gap:4px;border-radius:14px;padding:4px;background:#0a1625}
 .mapTabs button{font:700 14px var(--body);color:#fff;background:none;border:0;padding:10px 17px;cursor:pointer;border-radius:10px}
 .mapTabs [aria-pressed=true]{background:#ffca60;color:#15253a}
@@ -247,7 +248,8 @@ canvas { display: block; image-rendering: auto; }
 .fcSide h3{margin:0;font:800 14px Arial,Helvetica,sans-serif;letter-spacing:1px;color:#005daa}
 .fcList{flex:1;overflow:auto;display:flex;flex-direction:column;gap:5px;min-height:40px}
 .fcEmpty,.fcBal{font-size:12px;color:#5d6670}
-.fcLine{display:grid;grid-template-columns:26px 1fr auto 28px;gap:5px;align-items:center;font-size:12px;padding:5px 0;border-bottom:1px dashed #d7dbdf}
+.fcThumb{width:32px;height:auto;image-rendering:pixelated}
+.fcLine{display:grid;grid-template-columns:32px 22px minmax(0,1fr) auto 28px;gap:5px;align-items:center;font-size:12px;padding:5px 0;border-bottom:1px dashed #d7dbdf}
 .fcQty{font-weight:800;color:#e31837}
 .fcLinePrice{font-weight:700}
 .fcMinus{border:1px solid #c9ced3;background:#f2f4f6;color:#1b1f24;font-weight:700;border-radius:6px;height:26px;cursor:pointer;font-size:16px}
@@ -266,4 +268,39 @@ canvas { display: block; image-rendering: auto; }
   .fcBody{grid-template-columns:1fr 220px;grid-template-rows:none}
   .fcSide{border-top:0;border-left:2px solid #d7dbdf;max-height:none}
   .fcTop{padding:4px 8px}.fcLogo{font-size:20px}.fcKiosk{border-width:4px}.fcSide{gap:5px;padding:8px}.fcSum b{font-size:20px}.fcPay{padding:9px 6px}
+}
+
+/* Break room close-up */
+#breakScene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#101923;z-index:5}
+#breakShot,.breakPanel{width:min(100%,860px,calc((100dvh - 194px)*1.7778))}
+#breakShot{height:auto;image-rendering:pixelated}
+.breakPanel{box-sizing:border-box;padding:16px 20px;background:#202e3d;color:#fff8eb;border-top:3px solid #e5ab52;font:500 18px/1.3 var(--body)}
+#breakName{color:#ffcb6a}
+#breakLine{margin:5px 0 12px;min-height:3.9em}
+.breakPanel>div:last-child{display:flex;justify-content:space-between;gap:10px}
+.breakPanel button{font:700 16px var(--body);padding:0 18px;min-height:44px;border:0;border-radius:10px;cursor:pointer}
+#breakLeave{background:#354758;color:white}
+#breakNext{background:#ffcb6a;color:#162130}
+@media(max-height:490px) and (orientation:landscape){
+  #breakScene{flex-direction:row;padding:0 max(8px,env(safe-area-inset-left))}
+  #breakShot{width:min(59%,164dvh)}
+  .breakPanel{width:41%;padding:12px;font-size:16px}
+  #breakLine{min-height:5.2em}
+  .breakPanel button{padding:0 10px;font-size:14px}
+}
+
+/* Inside a coworker's car: same layout as the break room close-up */
+#carScene{--carAccent:#e5ab52;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0c0e12;z-index:5}
+#carShot,.carPanel{width:min(100%,860px,calc((100dvh - 194px)*1.7778))}
+#carShot{height:auto;image-rendering:pixelated}
+.carPanel{border-top-color:var(--carAccent)}
+#carName{color:#ffcb6a}
+#carLine{margin:5px 0 12px;min-height:3.9em}
+#carLeave{background:#354758;color:white}
+#carNext{background:#ffcb6a;color:#162130}
+@media(max-height:490px) and (orientation:landscape){
+  #carScene{flex-direction:row;padding:0 max(8px,env(safe-area-inset-left))}
+  #carShot{width:min(59%,164dvh)}
+  .carPanel{width:41%;padding:12px;font-size:16px}
+  #carLine{min-height:5.2em}
 }

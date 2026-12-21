@@ -1,7 +1,7 @@
 // Background life in the Costco lot: shoppers pushing carts between the
 // doors and their cars, and cars cruising the drive aisles. Purely visual:
 // nothing here blocks Preston, but cars and shoppers stop for him.
-window.createLotLife = ({ lot, player, cart, dark }) => {
+window.createLotLife = ({ lot, player, cart, dark, carts }) => {
   const TS = 32, rnd = Math.random;
   const lanes = [
     // South drive aisle (two-way), the one-way fire lane, the tire-center
@@ -9,6 +9,7 @@ window.createLotLife = ({ lot, player, cart, dark }) => {
     [[194, 102.8], [-3, 102.8]], [[-3, 104.9], [194, 104.9]],
     [[118, 90.9], [-3, 90.9]],
     [[136.8, 91], [136.8, -3]], [[134.6, -3], [134.6, 91]],
+    [[194, 17.7], [137, 17.7]], [[137, 19.4], [194, 19.4]],
     [[194, 32.7], [137, 32.7]], [[137, 34.4], [194, 34.4]],
     [[194, 47.7], [137, 47.7]], [[137, 49.4], [194, 49.4]],
     [[194, 62.7], [137, 62.7]], [[137, 64.4], [194, 64.4]],
@@ -40,9 +41,11 @@ window.createLotLife = ({ lot, player, cart, dark }) => {
     const gx = st.x + 3, gy = st.y === 97 ? 98.6 : 108.6;
     const path = [[116.6, 88.6], [115.6, 92.5], [115.6, 102], [gx, 102], [gx, gy]];
     const leaving = rnd() < .55;                         // walking out to the car
+    // Members leave with a cart and park it in a corral; arriving members
+    // walk in empty-handed and take a cart from the rows by the entrance.
     Object.assign(p, { path: leaving ? path : path.slice().reverse(), i: 0, wait: delay ?? rnd() * 6,
       look: { ...Outfit.member, ...looks[Math.floor(rnd() * looks.length)] }, walk: 0, fade: 0, dir: "down",
-      x: 0, y: 0, cart: leaving || rnd() < .6, done: 0 });
+      x: 0, y: 0, cart: leaving, leaving, returning: null, took: false, done: 0 });
     [p.x, p.y] = p.path[0];
     return p;
   }
@@ -75,6 +78,19 @@ window.createLotLife = ({ lot, player, cart, dark }) => {
       if (p.wait > 0){ p.wait -= dt; continue; }
       const t = p.path[p.i + 1];
       if (!t){                                            // loading the car or stepping inside
+        const south = carts?.corrals.filter(c => c.y === 93) || [];
+        if (p.leaving && p.cart && !p.returning && south.length){
+          // Load the trunk, then push the empty cart to the nearest corral.
+          p.done += dt;
+          if (p.done > 1.6){
+            const c = south.reduce((a, b) => Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a);
+            p.returning = c; p.done = 0; p.i = 0;
+            p.path = [[p.x, p.y], [p.x, 102.2], [c.x + 1, 102.2], [c.x + 1, c.y + 8.6]];
+          }
+          continue;
+        }
+        if (p.returning && p.cart){ carts.deposit(p.returning); p.cart = false; }
+        if (!p.leaving && !p.took){ carts?.take(); p.took = true; }
         p.done += dt; if (p.done > 1.6) newShopper(p, 2 + rnd() * 6); continue;
       }
       p.fade = Math.min(1, p.fade + dt * 2);
