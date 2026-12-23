@@ -43,7 +43,18 @@ for (const prop of map.props){
     occupied.set(key,prop.type);
   }
 }
-for(const person of [Game.player,...Game.characters]) for(const key of ['portrait','portraitLarge']) if(person[key]) assert(fs.existsSync(path.join(www,person[key])), `Missing portrait ${person[key]}`);
+const portraits=new Map();
+for(const person of [Game.player,...Game.characters]){
+  for(const [key,size] of [['portrait',64],['portraitLarge',128]]){
+    const src=person[key];
+    assert(src,`Missing ${key} for ${person.name}`);
+    const png=fs.readFileSync(path.join(www,src));
+    assert.equal(png.toString('ascii',1,4),'PNG',src);
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[size,size],src);
+  }
+  assert(![...portraits.values()].includes(person.portraitLarge),`Shared portrait for ${person.name}`);
+  portraits.set(person.name,person.portraitLarge);
+}
 for(const person of [...Game.characters,...Game.stations]) for(const line of person.conversation||[]) if(line.sound) assert(fs.existsSync(path.join(www,line.sound)),`Missing sound ${line.sound}`);
 const debug=Game.debug;
 assert(!debug.blocked(debug.player.x,debug.player.y,debug.player),'Invalid player spawn');
@@ -150,10 +161,19 @@ for(let y=0;y<map.tiles.length;y++) for(let x=0;x<width;x++) if(map.tiles[y][x]=
 // Start and complete every existing employee conversation without editing dialogue.
 element('startBtn').onclick();
 for(const n of debug.people){
-  debug.teleport(Math.floor(n.px/32)-1,Math.floor(n.py/32));
+  // Stay close to the intended speaker at shared counters like Member Pick Up.
+  debug.player.x=n.px-8;
+  debug.player.y=n.py;
   debug.talk(); assert(!element('dialog').hidden,`Cannot talk to ${n.name}`);
   if(n.name==='Carlos')assert(n.madT>0,'Carlos must get angry as soon as conversation starts');
-  for(let i=0;i<n.lines.length*2;i++) debug.talk();
+  for(const line of n.lines){
+    if(portraits.has(line.who)){
+      assert.equal(element('dPortrait').hidden,false,line.who);
+      assert.equal(element('dPortrait').src,portraits.get(line.who),line.who);
+      assert.equal(element('dFace').hidden,true,line.who);
+    }
+    debug.talk();debug.talk();
+  }
   assert(element('dialog').hidden,`Cannot close conversation with ${n.name}`);
   if(n.name==='JR'){
     assert.equal(n.dir,'right');
@@ -386,15 +406,34 @@ assert(peak>4,'Rush should grow checkout line');
 assert(element('toast').hidden,'Unexpected announcement during two minutes of shopping traffic');
 // July side story uses its own checkpoints and keeps the regular shift intact.
 element('badge').onclick();element('edit').onclick();
-element('outfit').value='grandpa';element('outfit').onchange();element('applyLook').onclick();
+// The closet: full outfits, then single pieces mixed freely.
+sim.closet.pick('outfit','grandpa');element('applyLook').onclick();
 assert(sim.look.dressShoes&&sim.look.tie,'The grandpa outfit needs suit shoes and a tie');
 element('edit').onclick();
-element('outfit').value='western';element('outfit').onchange();
+sim.closet.pick('outfit','western');
 element('fuzz').onclick();element('applyLook').onclick();
-assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.outfit,"western");
-element('edit').onclick();element('outfit').value='gym';element('outfit').onchange();element('cancelLook').onclick();
-assert.equal(shift.s.outfit,'western');
+assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.wardrobe.top,"blackWestern");
+element('edit').onclick();sim.closet.pick('outfit','gym');element('cancelLook').onclick();
+assert.equal(shift.s.wardrobe.top,'blackWestern','Cancel keeps the saved look');
 assert(!sim.look.dressShoes&&!sim.look.tie,'Changing out of the grandpa outfit drops the suit shoes and tie');
+// Mix pieces: any top with any pants and shoes.
+element('edit').onclick();
+sim.closet.pick('top','creamDress');sim.closet.pick('bottom','jeans');sim.closet.pick('shoes','suitShoes');sim.closet.pick('extra','none');
+element('applyLook').onclick();
+assert(sim.look.shirt==='#ece6d4'&&sim.look.pants==='#36577e'&&sim.look.dressShoes&&!sim.look.vest,'Pieces must combine freely');
+// YoungLA costs money once; after that it's owned.
+const closetCash=shift.s.cash;
+element('edit').onclick();sim.closet.pick('top','ylaPumpBlack');sim.closet.pick('bottom','ylaShorts');element('applyLook').onclick();
+assert.equal(shift.s.cash,closetCash-87,'YoungLA pieces are paid for at checkout');
+assert(sim.look.shorts&&sim.look.chestPrint,'YoungLA shorts and tee must show on Preston');
+assert(shift.s.owned.includes('ylaPumpBlack')&&shift.s.owned.includes('ylaShorts'));
+element('edit').onclick();sim.closet.pick('top','sageTee');sim.closet.pick('top','ylaPumpBlack');element('applyLook').onclick();
+assert.equal(shift.s.cash,closetCash-87,'Owned YoungLA pieces are free to wear again');
+const rich=shift.s.cash;shift.s.cash=10;
+element('edit').onclick();sim.closet.pick('bottom','ylaJoggers');
+assert.equal(sim.closet.save(),false,'Without enough cash the YoungLA haul must not go through');
+element('cancelLook').onclick();shift.s.cash=rich;
+element('edit').onclick();sim.closet.pick('outfit','western');element('applyLook').onclick();
 assert(shift.s.peachFuzz&&Game.player.look.casio);
 element('toggleStory').onclick();
 assert(sim.story.active());assert(!element('cinema').hidden);

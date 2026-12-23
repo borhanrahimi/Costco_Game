@@ -17,9 +17,9 @@ Game.addCharacter({
   // It must be a floor square (.  S  M  X). facing: "up" | "down" | "left" | "right"
   position: { x: 51, y: 132, facing: "left" },
 
-  // Optional face picture (64 x 64 pixel art) shown when they talk.
-  // Make one from a photo with: python3 tools/make-portrait.py photo.jpg jose
-  // portrait: "characters/portraits/jose-64.png",
+  // Export both square portraits using the Faces section of README.md.
+  portrait: "characters/portraits/jose-64.png",
+  portraitLarge: "characters/portraits/jose-128.png",
 
   // What they look like. Start from an outfit and change what you want:
   //   Outfit.staff, Outfit.supervisor, Outfit.manager, Outfit.forklift,

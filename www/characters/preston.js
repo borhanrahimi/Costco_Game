@@ -8,13 +8,13 @@ Game.setPlayer({
   role: "Forklift driver",
   employeeSince: 2023,       // shows on his name badge in conversations
 
-  // His face, made from his photo. Shows next to his lines in conversations
-  // and on the title screen. (64 x 64 and 128 x 128 pixel art)
+  // Staff portrait used for dialogue and on the title screen.
   portrait: "characters/portraits/preston-64.png",
   portraitLarge: "characters/portraits/preston-128.png",
 
   // His little walking sprite in the store.
   look: {
+    headWidthScale: .9, roundGlasses: true,
     hair:    "#4a3020",
     skin:    "#e4b598",
     shirt:   "#e2aa9c",     // pink button-up

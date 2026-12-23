@@ -1,11 +1,13 @@
 // Leslie works at the second office desk.
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Leslie",
   role: "Office",
+  portrait: "characters/portraits/leslie-64.png",
+  portraitLarge: "characters/portraits/leslie-128.png",
   position: { x: 117, y: 38, facing: "left" },
   look: {
     ...Outfit.manager, hair: Colors.hair[0], skin: Colors.skin[2], longHair: true,
+    fringe: true, lips: "#b05d55",
   },
   voice: { pitch: 340, wave: "square" },
   conversation: [

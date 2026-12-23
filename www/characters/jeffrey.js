@@ -1,11 +1,13 @@
 // Jeffrey works in the office.
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Jeffrey",
   role: "Office",
+  portrait: "characters/portraits/jeffrey-64.png",
+  portraitLarge: "characters/portraits/jeffrey-128.png",
   position: { x: 114, y: 31, facing: "down" },
   look: {
     ...Outfit.manager, hair: Colors.hair[5], skin: Colors.skin[0], glasses: true,
+    sideSwept: true, eyes: "#50758c", friendlySmile: true,
   },
   voice: { pitch: 520, wave: "triangle" },
   conversation: [

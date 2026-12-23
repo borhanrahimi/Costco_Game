@@ -70,12 +70,12 @@ canvas { display: block; image-rendering: auto; }
 .dialog { display: flex; gap: 12px; align-items: center; }
 .dialog .text { flex: 1; min-width: 0; }
 .dialog .portrait {
-  width: 96px; height: 96px; flex: none; image-rendering: pixelated; image-rendering: crisp-edges;
+  width: 96px; height: 96px; flex: none; image-rendering: auto;
   border: 3px solid #16171c; border-radius: 3px; background: #3a4a5e;
 }
 @media (min-height: 560px) { .dialog .portrait { width: 128px; height: 128px; } }
 .title-portrait {
-  width: 128px; height: 128px; image-rendering: pixelated; image-rendering: crisp-edges;
+  width: 128px; height: 128px; image-rendering: auto;
   border: 3px solid var(--paper); border-radius: 3px; box-shadow: 6px 6px 0 var(--vest);
 }
 .dialog .who { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -303,4 +303,44 @@ canvas { display: block; image-rendering: auto; }
   #carShot{width:min(59%,164dvh)}
   .carPanel{width:41%;padding:12px;font-size:16px}
   #carLine{min-height:5.2em}
+}
+
+/* Preston's closet: a clothing-store menu beside the live preview */
+#creator{padding:12px}
+.closet{display:flex;gap:16px;align-items:stretch;width:min(980px,96vw);max-height:94dvh}
+.closetView{flex:1 1 50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#16263a;border-radius:14px;padding:12px;min-width:0}
+.closetView #preview{width:100%;max-width:440px;height:auto}
+.closetMenu{flex:1 1 50%;display:flex;flex-direction:column;gap:8px;background:#0d1520ee;border:2px solid #2f4a63;border-radius:14px;padding:12px;min-width:0;color:#fff}
+.closetMenu header{display:flex;justify-content:space-between;align-items:baseline;background:#ffb43a;color:#16202c;margin:-12px -12px 0;padding:10px 14px;border-radius:12px 12px 0 0;font:800 18px var(--display);letter-spacing:.03em;text-transform:uppercase}
+#wCash{font:700 15px var(--body)}
+.wTabs{display:flex;gap:4px;overflow-x:auto}
+.wTabs button{flex:1 0 auto;font:700 13px var(--body);padding:8px 10px;border:0;border-radius:8px;background:#1d3045;color:#c9d8e6;cursor:pointer}
+.wTabs button[aria-pressed=true]{background:#fff;color:#14202c}
+.wPick{display:flex;align-items:center;gap:8px;background:#1a2a3c;border-radius:10px;padding:6px}
+.wPick button{width:40px;height:40px;border:0;border-radius:8px;background:#2c4862;color:#fff;font-size:18px;cursor:pointer;flex:none}
+.wNow{flex:1;display:grid;min-width:0}
+.wNow small{color:#ffb43a;font:800 11px var(--body);letter-spacing:.08em;text-transform:uppercase;min-height:1.2em}
+.wNow strong{font:700 16px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wCount{color:#9fb3c6;font:600 13px var(--body)}
+.wList{display:grid;gap:3px;overflow-y:auto;min-height:120px;max-height:40dvh}
+.wRow{display:flex;align-items:center;gap:10px;text-align:left;font:600 14px var(--body);padding:7px 9px;border:0;border-radius:8px;background:#15212f;color:#e8eef4;cursor:pointer}
+.wRow i{width:18px;height:18px;border-radius:5px;border:2px solid #ffffff55;flex:none}
+.wRow span{flex:1;min-width:0}
+.wRow em{font-style:normal;color:#ffb43a;font-size:11px;font-weight:800;letter-spacing:.05em;margin-right:6px}
+.wRow b{font-size:13px;color:#9fe39a}
+.wRow b.price{color:#ffd37a}
+.wRow[aria-selected=true]{background:#fff;color:#14202c}
+.wRow[aria-selected=true] b{color:#1d7a2d}.wRow[aria-selected=true] b.price{color:#a05a00}
+.wBadge{display:flex;gap:8px;align-items:center;font:600 14px var(--body);color:#dbe6ef}
+#wTotal{margin:0;min-height:1.3em;font:700 14px var(--body);color:#ffd37a}
+#wTotal.short{color:#ff7b6b}
+.wKeys{color:#8aa0b4;font:500 12px var(--body);text-align:center}
+@media(max-width:700px),(orientation:portrait){
+  .closet{flex-direction:column;gap:8px;overflow-y:auto}
+  .closetView{padding:8px;flex:none}.closetView #preview{max-width:230px}
+  .wList{max-height:30dvh}.wKeys{display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .closetView #preview{max-width:260px}.wList{max-height:34dvh}.wKeys{display:none}
+  .closetMenu{gap:5px;padding:8px}.closetMenu header{margin:-8px -8px 0;padding:6px 10px;font-size:15px}
 }

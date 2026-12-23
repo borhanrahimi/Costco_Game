@@ -2,14 +2,17 @@
 Game.addCharacter({
   name: "Omar",
   role: "Front-end assistant",
+  portrait: "characters/portraits/omar-64.png",
+  portraitLarge: "characters/portraits/omar-128.png",
   position: { x: 97, y: 35, facing: "down" },
   look: {
     ...Outfit.staff,
-    hair: "#29221e", skin: "#bd855f",
-    shirt: "#ecebe6", vest: "#d8352a", pants: "#2d3447",
+    hair: "#171b1d", skin: "#e3a684",
+    shirt: "#202529", vest: "#d8352a", pants: "#2d3447",
     shoes: "#71513a", badge: true,
-    heightScale: .62, widthScale: .85,
-    neckerchief: "#edbd4f",
+    heightScale: .62, widthScale: .85, headWidthScale: .8,
+    sweptFade: true, friendlySmile: true, goatee: true,
+    chain: "#eac56d", wristwatch: "#101418",
   },
   voice: { pitch: 490, wave: "triangle" },
   conversation: [

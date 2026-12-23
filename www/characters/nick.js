@@ -8,6 +8,7 @@ Game.addCharacter({
   position: { x: 113, y: 74, facing: "left" },
   look: {
     ...Outfit.staff,
+    sweptFade: true, fringe: true,
     hair: "#171716",
     beard: true,
     thickBrows: true,

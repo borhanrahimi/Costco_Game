@@ -1304,21 +1304,20 @@
   // Rotate on shift days so the outfit stays consistent across reloads.
   const dailyLook={shoes:"#1c1d22",...playerLook};
   let dressedDay;
-  const outfits={
-    classic:{},western:{shirt:"#202127",stripes:null,pants:"#36577e",shoes:"#633a23",western:true},
-    navy:{shirt:"#203f63",stripes:null,pants:"#b5966d",shoes:"#503624"},
-    gym:{shirt:"#688487",stripes:null,pants:"#363943",shoes:"#eff1f3",badge:false},
-    // Preston's latest look: sweater vest, tie, slacks and shiny suit shoes.
-    grandpa:{shirt:"#ece6d4",stripes:null,vest:"#8a6a45",tie:"#6b2737",pants:"#57534c",shoes:"#0d0d10",dressShoes:true}
-  };
-  function dressed(choice,fuzz){
-    const automatic=["classic","grandpa","western"][shift.s.day%3];
-    return {...dailyLook,western:false,dressShoes:false,tie:null,peachFuzz:!!fuzz,...(outfits[choice]||outfits[automatic])};
+  // Clothes are picked piece by piece (see wardrobe.js). No saved pick = daily rotation.
+  shift.s.owned??=[];
+  if(!shift.s.wardrobe&&shift.s.outfit&&shift.s.outfit!=="auto"){
+    // Older saves chose a whole outfit from the old menu.
+    const p=Wardrobe.presets.find(p=>p.id===shift.s.outfit);if(p?.pieces)shift.s.wardrobe={...p.pieces};
+  }
+  const currentSel=()=>({...(shift.s.wardrobe||Wardrobe.rotation(shift.s.day))});
+  function dressed(sel,fuzz){
+    return {...dailyLook,western:false,...Wardrobe.compose(sel),peachFuzz:!!fuzz};
   }
   function dress(){
     if(dressedDay===shift.s.day)return;
     dressedDay=shift.s.day;
-    Object.assign(playerLook,dressed(shift.s.outfit,shift.s.peachFuzz));
+    Object.assign(playerLook,dressed(currentSel(),shift.s.peachFuzz));
   }
   dress();
   const intro=createIntro(story,playerLook);
@@ -1420,17 +1419,70 @@
     drawA168(g,592,215,1.78,shift.s.minutes,shift.s.day);
     $("fuzz").textContent=draft.peachFuzz?"Mustache • three hairs":"Mustache • clean shaven";
   }
+  // ---------------------------------------------------------------- closet
+  // A clothing-store menu: tabs for each category, ◀ ▶ to flip through items, a list to tap.
+  const closetTabs=[{id:"outfit",label:"Outfits",items:Wardrobe.presets},...Wardrobe.categories];
+  let draftSel=null,draftAuto=true,closetTab=1;
+  const money=n=>"$"+n.toLocaleString("en-US");
+  const swatch=it=>{const l=it.pieces?Wardrobe.compose(it.pieces):it.look||{};return l.vest||l.tie||l.shirt||l.pants||l.shoes||"#4b5966";};
+  function closetIndex(){
+    const tab=closetTabs[closetTab];
+    if(tab.id!=="outfit")return tab.items.findIndex(i=>i.id===draftSel[tab.id]);
+    if(draftAuto)return 0;
+    return tab.items.findIndex(p=>p.pieces&&Wardrobe.categories.every(c=>p.pieces[c.id]===draftSel[c.id])&&p.pieces.badge===draftSel.badge);
+  }
+  function renderCloset(){
+    const tab=closetTabs[closetTab],i=closetIndex(),it=tab.items[i];
+    $("wCash").textContent=money(shift.s.cash);
+    $("wTabs").innerHTML=closetTabs.map((t,k)=>`<button data-tab="${k}" aria-pressed="${k===closetTab}">${t.label}</button>`).join("");
+    $("wBrand").textContent=it?.brand||tab.label;
+    $("wItem").textContent=it?it.name:"Custom look";
+    $("wCount").textContent=it?(i+1)+"/"+tab.items.length:"–/"+tab.items.length;
+    const owned=shift.s.owned;
+    $("wList").innerHTML=tab.items.map((x,k)=>{
+      const tag=k===i?"✓":x.price&&!owned.includes(x.id)?money(x.price):x.price?"Owned":"";
+      return `<button class="wRow" data-i="${k}" role="option" aria-selected="${k===i}"><i style="background:${swatch(x)}"></i><span>${x.brand?`<em>${x.brand}</em>`:""}${x.name}</span><b class="${tag[0]==="$"?"price":""}">${tag}</b></button>`;
+    }).join("");
+    $("wList").querySelector?.("[aria-selected=true]")?.scrollIntoView?.({block:"nearest"});
+    $("wBadge").checked=draftSel.badge!==false;
+    const due=Wardrobe.unpaid(draftSel,owned),total=due.reduce((n,x)=>n+x.price,0);
+    $("wTotal").textContent=total?`YoungLA haul: ${due.length} item${due.length>1?"s":""} • ${money(total)} at checkout`:"";
+    $("wTotal").classList.toggle("short",total>shift.s.cash);
+  }
+  function pickCloset(k){
+    const tab=closetTabs[closetTab],it=tab.items[(k+tab.items.length)%tab.items.length];
+    if(tab.id==="outfit"){draftAuto=!it.pieces;draftSel={...(it.pieces||Wardrobe.rotation(shift.s.day))};}
+    else{draftSel[tab.id]=it.id;draftAuto=false;}
+    draft=dressed(draftSel,draft.peachFuzz);preview();renderCloset();Sound.beep(660,.03);
+  }
+  function closetStep(d){pickCloset(Math.max(0,closetIndex())+d);}
+  function closetTabStep(d){closetTab=(closetTab+d+closetTabs.length)%closetTabs.length;renderCloset();}
+  $("wPrev").onclick=()=>closetStep(-1);
+  $("wNext").onclick=()=>closetStep(1);
+  $("wTabs").onclick=e=>{const k=e.target?.dataset?.tab;if(k!=null){closetTab=+k;renderCloset();}};
+  $("wList").onclick=e=>{const b=e.target?.closest?.("[data-i]");if(b)pickCloset(+b.dataset.i);};
+  $("wBadge").onchange=()=>{draftSel.badge=$("wBadge").checked;draftAuto=false;draft=dressed(draftSel,draft.peachFuzz);preview();renderCloset();};
   $("create").onclick=$("edit").onclick=()=>{
-    returnScreen=state;$("outfit").value=shift.s.outfit||"auto";draft={...playerLook};setState("creator");preview();
+    returnScreen=state;draftAuto=!shift.s.wardrobe;draftSel=currentSel();draft={...playerLook};closetTab=1;
+    setState("creator");renderCloset();preview();
   };
-  $("outfit").onchange=()=>{draft=dressed($("outfit").value,draft.peachFuzz);preview();};
   $("fuzz").onclick=()=>{draft.peachFuzz=!draft.peachFuzz;preview();};
   $("cancelLook").onclick=()=>setState(returnScreen);
-  $("applyLook").onclick=()=>{
-    shift.s.outfit=$("outfit").value;shift.s.peachFuzz=draft.peachFuzz;
+  function saveLook(){
+    // YoungLA pieces are paid for once, at checkout.
+    const due=Wardrobe.unpaid(draftSel,shift.s.owned),total=due.reduce((n,x)=>n+x.price,0);
+    if(total>shift.s.cash){$("wTotal").textContent="Not enough cash for this YoungLA haul.";$("wTotal").classList.toggle("short",true);Sound.beep(150,.12);return false;}
+    if(total){
+      shift.s.cash-=total;shift.s.owned.push(...due.map(x=>x.id));
+      shift.s.ledger??=[];shift.s.ledger.unshift(["YoungLA • "+due.length+(due.length>1?" items":" item"),-total]);shift.s.ledger=shift.s.ledger.slice(0,32);
+      toast("YoungLA haul • -"+money(total)+" • Worth it.");
+    }
+    shift.s.wardrobe=draftAuto?null:{...draftSel};shift.s.outfit=draftAuto?"auto":"custom";
+    shift.s.peachFuzz=draft.peachFuzz;
     dressedDay=null;dress();
-    setState(returnScreen);saveProgress(true);
-  };
+    setState(returnScreen);saveProgress(true);return true;
+  }
+  $("applyLook").onclick=saveLook;
   function work(){
     if(state==="play"&&home.road()){exitTruck();return;}
     if(state!=="play"||talk.who||home.active())return;
@@ -1452,6 +1504,13 @@
   addEventListener("keydown",e=>{
     if(state==="break"){if(e.code==="Escape")breakRoom.leave();return;}
     if(state==="car"){if(e.code==="Escape")carScene.shut();return;}
+    if(state==="creator"){
+      const keys={ArrowLeft:()=>closetStep(-1),KeyA:()=>closetStep(-1),ArrowRight:()=>closetStep(1),KeyD:()=>closetStep(1),
+        ArrowUp:()=>closetTabStep(-1),KeyW:()=>closetTabStep(-1),KeyQ:()=>closetTabStep(-1),ArrowDown:()=>closetTabStep(1),KeyS:()=>closetTabStep(1),KeyE:()=>closetTabStep(1),
+        Enter:()=>saveLook(),Escape:()=>setState(returnScreen)};
+      if(keys[e.code]&&e.target?.tagName!=="INPUT"||e.code==="Escape"||e.code==="Enter"){e.preventDefault?.();keys[e.code]?.();}
+      return;
+    }
     if(state==="play"&&["Equal","Minus"].includes(e.code))adjustZoom(e.code==="Equal" ? .1 : -.1);
     if(!e.repeat&&(e.code==="KeyP"||e.code==="Escape"&&state==="phone"))showPhone();
     if(state==="play"&&!talk.who&&!e.repeat){
@@ -1486,6 +1545,6 @@
     where(){ return { x: Math.floor(player.x / TS), y: Math.floor((player.y - 2) / TS) }; },
     phone, foodCourt, breakRoom, jobs, home, story, shift, floor, render, step, lotLife, cars:{list:CARS,open:c=>openCar(typeof c==="string"?CARS.find(x=>x.who===c):c),door:carDoor,near:()=>nearCar(),get scene(){return carScene;}}, get state(){ return state; }, get cold(){ return cold; }, get thought(){ return thought; },
     blocked, footprint, move: moveEntity, get vehicles(){ return vehicles; }, get driving(){ return driving; },
-    get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, get look(){ return playerLook; }, talk: () => action(),
+    get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, get look(){ return playerLook; }, closet:{pick:(tab,id)=>{closetTab=closetTabs.findIndex(t=>t.id===tab);pickCloset(closetTabs[closetTab].items.findIndex(i=>i.id===id));},save:()=>saveLook(),get sel(){return draftSel;}}, talk: () => action(),
   };
 })();

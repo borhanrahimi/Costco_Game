@@ -1,11 +1,13 @@
 // Gerald runs Electronics (Hardlines).
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Gerald",
   role: "Hardlines",
+  portrait: "characters/portraits/gerald-64.png",
+  portraitLarge: "characters/portraits/gerald-128.png",
   position: { x: 94, y: 78, facing: "up" },
   look: {
-    ...Outfit.staff, hair: Colors.hair[5], skin: Colors.skin[4], bald: true, beard: true,
+    ...Outfit.staff, hair: "#c6b9ae", skin: Colors.skin[4], bald: true, beard: true,
+    headWidthScale: .94,
   },
   voice: { pitch: 240, wave: "triangle" },
   conversation: [
