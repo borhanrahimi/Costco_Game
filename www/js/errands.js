@@ -76,7 +76,11 @@ window.createErrands = ({ shift, save, toast, foodCourt, people, wear }) => {
     if (!e) return null;
     if (e.id === "hotdog") return s.ticket ? ["Pick up your order from Alex", 110, 50] : ["Order a $1.50 hot dog at the kiosk", 113, 52];
     if (a.stage === 0) return ["Grab the " + e.name.split(" · ")[0], ...e.grab];
-    if (e.wear) { const b = cashier(); return ["Pay " + money(e.price) + " at Borhan's register", b ? b.px / 32 - .5 : 99, b ? b.py / 32 - .8 : 39]; }
+    if (e.wear) {
+      const b = cashier();
+      const where = b?.onBreak || b?.returning ? "lane 3 • Relief" : "Borhan's register";
+      return ["Pay " + money(e.price) + " at " + where, b ? b.hx / 32 - .5 : 99, b ? b.hy / 32 - .8 : 39];
+    }
     return null;
   }
   function pay(e, label) {
@@ -115,7 +119,8 @@ window.createErrands = ({ shift, save, toast, foodCourt, people, wear }) => {
     s.owned.includes(e.wear[1]) || s.owned.push(e.wear[1]);
     wear(...e.wear);
     Sound.beep(1850, .07, "square", .02); setTimeout(() => Sound.beep(988, .12), 120);
-    toast("Borhan • " + e.cashier);
+    const b = cashier();
+    toast(b?.onBreak || b?.returning ? "Lane 3 • Paid " + money(e.price) : "Borhan • " + e.cashier);
     finish(); return true;
   }
   // The food court reports what Preston picked up; a combo completes the hot dog errand.

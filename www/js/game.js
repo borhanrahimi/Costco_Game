@@ -201,6 +201,7 @@
   let staffAccess=false;
   function staffGate(x,y,self){
     const door=x===111&&(y===24||y===25)||x===113&&(y===35||y===36);
+    if(x===111 && (self?.onBreak || self?.returning))return false;
     return door&&(self!==player||(!staffAccess&&player.x<x*TS));
   }
   function blocked(x, y, self){
@@ -550,8 +551,9 @@
     saveProgress();
   }
 
-  // Route each dash through open floor so even a one-second run respects walls.
-  function dashRoute(n,target){
+  // Cashiers and runners take walkable routes, including around parked equipment.
+  function walkingRoute(n,target){
+    if(blocked((target.x+.5)*TS,(target.y+1)*TS-2,n))return null;
     const sx=Math.floor(n.px/TS),sy=Math.floor((n.py-2)/TS);
     const queue=[[sx,sy]],previous=new Map([[sx+","+sy,null]]);
     for(let i=0;i<queue.length;i++){
@@ -578,7 +580,7 @@
     n.moving=false;
     if(n.patrolWait>0){n.patrolWait=Math.max(0,n.patrolWait-dt);return;}
     if(!n.dashRoute){
-      n.dashRoute=dashRoute(n,n.patrol[n.patrolIndex]);
+      n.dashRoute=walkingRoute(n,n.patrol[n.patrolIndex]);
       if(!n.dashRoute || !n.dashRoute.length){n.dashRoute=null;n.patrolWait=1;return;}
       n.dashSpeed=n.dashRoute.length*TS/n.dashSeconds;
       n.dashBubbleT=.8;n.bubble="Mig mig!";
@@ -587,18 +589,57 @@
         y>=front.y*TS && y<(front.y+front.h)*TS;
       if(inFront(player.x,player.y) && inFront(n.px,n.py))Sound.migMig();
     }
-    let budget=n.dashSpeed*dt;
-    while(budget>0 && n.dashRoute.length){
-      const target=n.dashRoute[0],dx=target.x-n.px,dy=target.y-n.py,d=Math.hypot(dx,dy);
-      if(d<.01){n.dashRoute.shift();continue;}
+    if(!followRoute(n,dt,n.dashRoute,n.dashSpeed)){n.dashRoute=null;n.patrolWait=.5;return;}
+    if(!n.dashRoute.length){n.dashRoute=null;n.patrolIndex=(n.patrolIndex+1)%n.patrol.length;n.patrolWait=n.patrolPause;n.moving=false;}
+  }
+
+  function followRoute(n,dt,route,speed){
+    let budget=speed*dt;
+    while(budget>0 && route.length){
+      const target=route[0],dx=target.x-n.px,dy=target.y-n.py,d=Math.hypot(dx,dy);
+      if(d<.01){route.shift();continue;}
       const travel=Math.min(budget,d),bx=n.px,by=n.py;
       n.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");
       const moved=moveEntity(n,dx/d*travel/dt,dy/d*travel/dt,dt);
       const actual=Math.hypot(n.px-bx,n.py-by);n.anim+=actual;n.moving ||= actual>0;budget-=travel;
-      if(!moved){n.dashRoute=null;n.patrolWait=.5;return;}
-      if(travel>=d)n.dashRoute.shift();
+      if(!moved)return false;
+      if(travel>=d)route.shift();
     }
-    if(!n.dashRoute.length){n.dashRoute=null;n.patrolIndex=(n.patrolIndex+1)%n.patrol.length;n.patrolWait=n.patrolPause;n.moving=false;}
+    return true;
+  }
+
+  // Breaks are derived from the saved clock, independent of Preston's job.
+  // As with other NPCs, rebuild positions on load instead of saving a path.
+  const breakSpot={x:115,y:24};
+  function updateBreaks(dt,restoring=false){
+    for(const {person:n,start,end} of shift.cashiers){
+      const due=shift.s.minutes>=start && shift.s.minutes<end;
+      if(n.onBreak!==due){
+        n.returning=!!n.onBreak && !due;
+        n.onBreak=due;
+        n.breakRoute=null;n.retryIn=0;
+        if(due && n.chatting)endChat();
+        if(due && restoring){
+          const x=(breakSpot.x+.5)*TS,y=(breakSpot.y+1)*TS-2;
+          if(!blocked(x,y,n)){n.px=x;n.py=y;n.dir="left";n.breakRoute=[];}
+        }
+      }
+      if(!n.onBreak && !n.returning)continue;
+      n.moving=false;n.bubble=null;
+      if(talk.who===n || !dt || (n.retryIn-=dt)>0)continue;
+      if(!n.breakRoute){
+        const dest=due?breakSpot:{x:Math.floor(n.hx/TS),y:Math.floor(n.hy/TS)};
+        n.breakRoute=walkingRoute(n,dest);
+        // A turn interrupted on the last tile can leave us short of its center.
+        if(n.breakRoute && !n.breakRoute.length)n.breakRoute.push({x:(dest.x+.5)*TS,y:(dest.y+1)*TS-2});
+      }
+      if(!n.breakRoute || !followRoute(n,dt,n.breakRoute,210)){
+        n.breakRoute=null;n.retryIn=.5;continue;
+      }
+      if(!n.breakRoute.length){
+        n.moving=false;n.returning=false;n.dir="left";
+      }
+    }
   }
 
   // Cashiers meet in the gap between their registers, trade lines, then return.
@@ -606,8 +647,6 @@
     const a=npcs.find(n=>n.banter), b=a && npcs.find(n=>n.name===a.banter.partner);
     if(!a || !b)return;
     a.banterActor=b.banterActor=true;
-    a.moving=b.moving=false;a.bubble=b.bubble=null;
-    if(talk.who===a || talk.who===b)return;
     const walkTo=(n,x,y)=>{
       const dx=x-n.px,dy=y-n.py,d=Math.hypot(dx,dy);
       if(d<1)return true;
@@ -617,6 +656,17 @@
       n.anim+=Math.hypot(n.px-bx,n.py-by);n.moving=n.px!==bx||n.py!==by;
       return Math.hypot(x-n.px,y-n.py)<1;
     };
+    if(a.onBreak || b.onBreak || a.returning || b.returning){
+      banterPhase="waiting";banterTime=4;
+      for(const n of [a,b]){
+        if(n.onBreak || n.returning)continue;
+        n.moving=false;n.bubble=null;
+        if(n!==talk.who && !n.chatting && walkTo(n,n.hx,n.hy))n.dir="left";
+      }
+      return;
+    }
+    a.moving=b.moving=false;a.bubble=b.bubble=null;
+    if(talk.who===a || talk.who===b)return;
     if(banterPhase==="waiting"){
       banterTime-=dt;if(banterTime<=0)banterPhase="approach";
     }else if(banterPhase==="approach"){
@@ -661,7 +711,7 @@
     const options=[];
     for(const entry of window.Chatter||[]){
       const [a,b]=entry.pair.map(name=>npcs.find(n=>n.name===name));
-      if(!a||!b||a.chatting||b.chatting)continue;
+      if(!a||!b||a.chatting||b.chatting||a.onBreak||b.onBreak||a.returning||b.returning)continue;
       if((a.banterActor||b.banterActor)&&banterPhase!=="waiting")continue;
       if(Math.hypot(a.px-b.px,a.py-b.py)>7*TS||!nearPreston(a,b))continue;
       const list=entry.exchanges.map(e=>Array.isArray(e)?{lines:e}:e).filter(e=>!e.grandpa||playerLook.dressShoes);
@@ -689,6 +739,7 @@
     carDoor.open+=(carDoor.target-carDoor.open)*Math.min(1,dt*(carDoor.target?7:9));
     shakeT=Math.max(0,shakeT-dt);
     home.atmosphere(dt,outside());
+    updateBreaks(dt);
     if(home.active()){
       home.step(dt);
       if(!home.active()){
@@ -1122,7 +1173,8 @@
         ctx.fillStyle = "#16171c"; ctx.fillRect(x - 8, y - 4, 4, 4); ctx.fillRect(x - 2, y - 4, 4, 4); ctx.fillRect(x + 4, y - 4, 4, 4);
       }
       if (!talk.who && n.nameTag && (n===near || Math.hypot(player.x-n.px,player.y-n.py)<5*TS)){
-        Sprites.nameTag(ctx,n.name,x,y-(n===near?23:12)*(n.look.heightScale||1));
+        const status=n.onBreak?" • Break":n.returning?" • Returning":"";
+        Sprites.nameTag(ctx,n.name+status,x,y-(n===near?23:12)*(n.look.heightScale||1));
       }
       if(n.bubble)Sprites.thought(ctx,n.bubble,x,y-38);
     }
@@ -1427,6 +1479,7 @@
   const intro=createIntro(story,playerLook);
   const radio=createRadio(shift.s);
   const home=createStoneOak(shift,story,playerLook,saveProgress,radio);
+  updateBreaks(0,true);
 
   let blush=0,wrist=0,singNote=0,singTime=0;
   const jobs=shift.jobs=createDepartments(shift,player,saveProgress,toast);

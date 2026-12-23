@@ -15,6 +15,11 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   delete s.friends.Amanda;
   const closeFriends=["Borhan","Omar","Carlos"];
   for(const name of closeFriends)s.friends[name]=5;
+  // Daily store-clock minutes. Lane 3 stays open for clothing purchases.
+  const cashiers=[
+    {name:"Borhan",lane:3,start:600,end:630,relief:true},
+    {name:"Carlos",lane:4,start:645,end:675,relief:false}
+  ].map(slot=>({...slot,person:people.find(n=>n.name===slot.name)})).filter(c=>c.person);
   // Carts live where they do at a real Costco: members leave them in the
   // parking-lot corrals, and the front end nests them in rows by the entrance.
   const CAP=16,lotCorral=p=>p.y>=90||p.x>=141;
@@ -189,6 +194,6 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   }
   // Whether the gold marker and map pin have somewhere to point.
   const hasTarget=()=>!!(s.storyOn||s.errand||jobsOn()&&(s.job>=0||s.assignment));
-  const api={s,jobsOn,hasTarget,carts,buddies:closeFriends.map(name=>people.find(n=>n.name===name)),remaining,cartCount,target,tick,greet,extra,work,crash,card,rush,loaded,near};
+  const api={s,cashiers,jobsOn,hasTarget,carts,buddies:closeFriends.map(name=>people.find(n=>n.name===name)),remaining,cartCount,target,tick,greet,extra,work,crash,card,rush,loaded,near};
   return api;
 };

@@ -87,6 +87,12 @@ window.createPhone=({shift,home,jobs,errands,radio,save,toast,canvas,setState,lo
       if(!s.ledger?.length)note("Paychecks appear here after clock-out.");
     }else if(name==="Schedule"){
       note("Day "+s.day+" • "+(s.job<0?"Off duty":"On shift")+"\n"+shift.target()[0]);
+      const clock=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+      for(const {name,lane,start,end,person,relief} of shift.cashiers){
+        const status=person.onBreak?"On break":person.returning?"Returning":"On duty";
+        const coverage=relief?"Relief cashier":"Lane closed";
+        note(name+" • Lane "+lane+" • "+status+"\nBreak "+clock(start)+" – "+clock(end)+" · "+coverage);
+      }
       note("LA Fitness • Evans Rd\n"+s.gym.sessions+" workouts · "+s.gym.minutes+" minutes\n"+s.gym.stage+"/3 stations · "+(s.gym.lastDay?"Last visit day "+s.gym.lastDay:"First workout pending"));
       for(let i=0;i<5;i++)note("Day "+(s.day+i)+"     08:00 – 16:00\n"+["Front end","Receiving","Food court","Merchandising","Membership"][(s.day+i-1)%5]+" coverage");
       note("Suggested coverage. Clock out at the office after your checklist.");

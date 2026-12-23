@@ -77,7 +77,7 @@ window.createStory=({shift,people,playerLook,save,setState,toast})=>{
   function camera(dt){
     if(shot<0)return null;
     elapsed+=dt;
-    const [x,y]=[ [109,95],[109,95],[112,70],[30,56],[99,39],[30,56],[109,95] ][shot];
+    const [x,y]=shot===4?target().slice(1,3):[ [109,95],[109,95],[112,70],[30,56],null,[30,56],[109,95] ][shot];
     const ease=1-Math.exp(-elapsed*1.2);
     return {x:x*32+16-(shot===0?72*(1-ease):0),y:y*32-20,zoom:1.05+.45*ease};
   }

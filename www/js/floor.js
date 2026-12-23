@@ -137,7 +137,9 @@ window.createFloor = (shift,player,solid) => {
   // The member queue feeds lane seven. Extra tills open during the rush.
   function register(g,p,time){
     const lane=(p.y-34)/2+1;
-    const staffed=lane===7||lane===3||lane===4||shift.rush();
+    const slot=shift.cashiers.find(c=>c.lane===lane);
+    const away=slot && (slot.person.onBreak || slot.person.returning);
+    const staffed=slot ? !away || slot.relief : lane===7 || shift.rush();
     const active=staffed&&(lane!==7||line.length>0);
     const seconds=time+lane*1.63;
     const phase=seconds%2.4/2.4;
@@ -161,7 +163,7 @@ window.createFloor = (shift,player,solid) => {
     if(staffed)g.fillText(active?"$"+(12+Math.floor(seconds/2.4+.42)%7*9)+".99":"OPEN",169,17);
     if(!staffed){
       r(24,37,46,13,"#f5eee1");r(25,38,44,11,"#ac202e");
-      g.fillStyle="#fff";g.fillText("CLOSED",47,44);
+      g.fillStyle="#fff";g.fillText(away?"BREAK":"CLOSED",47,44);
     }else if(active){
       // Slide the scanned item onto the rollers while the belt pauses.
       const travel=Math.min(1,phase*1.5);
@@ -184,6 +186,10 @@ window.createFloor = (shift,player,solid) => {
         }
       }
       if(phase>.46&&phase<.78){r(99,34,31,14,"#ff29354a");r(100,39,29,2,"#ff7060");}
+    }
+    if(away && staffed){
+      r(24,37,46,13,"#f5eee1");r(25,38,44,11,"#195874");
+      g.fillStyle="#fff";g.fillText("RELIEF",47,44);
     }
     g.restore();
   }
