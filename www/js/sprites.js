@@ -213,6 +213,11 @@ window.Sprites = (() => {
       else if(dir==="down"){
         r(4,6,16,1,shade(L.cap,.82));r(6,7,12,1,shade(L.cap,.68));
       }
+      // Kirkland cap: a white front patch with the red and blue stripes.
+      if(L.capPatch&&dir!=="up"){
+        const px=side?left+9:left+5;
+        r(px,2,side?3:6,3,"#f6f6f2");r(px,2,side?3:6,1,"#c8102e");r(px,4,side?3:6,1,"#005daa");
+      }
     }
     if(L.thickBrows && dir!=="up"){
       if(side){r(14,8,4,2,hairD);r(17,9,2,1,hairD);}
@@ -447,6 +452,25 @@ window.Sprites = (() => {
       // A small chest logo on the gym tees.
       if(!side){r(13,22,4,1,L.chestPrint);r(14,23,2,1,L.chestPrint);}
       else r(13,22,3,2,L.chestPrint);
+    }
+    if(L.socks&&L.shorts){
+      // Crew socks above the shoe, with the red and blue Kirkland stripes.
+      const [sock,a,b]=L.socks,l1=sw>0?1:0,l2=sw<0?1:0;
+      if(!side)for(const [x,l] of [[7,l1],[13,l2]]){r(x,39-l,5,3,sock);r(x,39-l,5,.5,a);r(x,40-l,5,.5,b);}
+      else for(const x of [10+sw,11-sw]){r(x,39,4,3,sock);r(x,39,4,.5,a);r(x,40,4,.5,b);}
+    }
+    if(L.sneakerTrim){
+      // Low-top leather court shoes: white upper, red toe and heel, blue side stripe, white sole.
+      const [red,blue]=L.sneakerTrim,l1=sw>0?1:0,l2=sw<0?1:0;
+      if(!side){
+        for(const [x,l] of [[6,l1],[13,l2]]){
+          r(x,42-l,6,3,L.shoes);r(x,44-l,6,1,"#cfccc3");r(x+1,42-l,4,1,red);r(x,43-l,6,.6,blue);r(x+2,42-l,2,.5,"#2a2c31");
+        }
+      }else{
+        for(const x of [10+sw,11-sw]){
+          r(x,42,7,3,L.shoes);r(x,44,7,1,"#cfccc3");r(x,42,2,2,red);r(x+5,43,2,1,red);r(x+2,43,3,.6,blue);r(x+2,42,2,.5,"#2a2c31");
+        }
+      }
     }
     if(L.dressShoes){
       // Polished suit shoes with a shine on the toe and a dark leather belt.

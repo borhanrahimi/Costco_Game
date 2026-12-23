@@ -532,6 +532,7 @@
         boostT = 30; boostKind = "energy";
         toast("Order "+ticket+" • Mocha freeze kicks in. Energy boost!");
       }else toast("Order "+ticket+" • "+foodCourt.names(got)+". Energy restored!");
+      errands.collected(got);
     }
     if (who && who.isStation && who.action === "energyDrink"){
       boostT = who.boostSeconds || 30; boostKind = "energy";
@@ -747,7 +748,7 @@
     const traveled=Math.hypot(player.x-startX,player.y-startY);
     if(!player.moving)throttle=0;
     if(driving&&player.moving&&throttle>.7&&traveled===0){shift.crash();throttle=0;}
-    if(!talk.who){shift.tick(dt,traveled);floor.tick(dt);jobs.tick();}
+    if(!talk.who){shift.tick(dt,traveled);floor.tick(dt);if(shift.jobsOn())jobs.tick();}
     const wasCold = cold;
     cold = (M.coldRooms || []).some(room =>
       player.x >= room.x*TS && player.x < (room.x+room.w)*TS &&
@@ -1129,7 +1130,7 @@
     drawCarDoor(t);
     drawCarLabels(t);
     {const c=state==="play"&&!nearestNpc()&&nearCar();if(c)Sprites.nameTag(ctx,c.who.toUpperCase()+"'S DOOR",c.hx+c.side*4,CAR_Y*TS+6,"#c68a1f");}
-    if(!focus){floor.draw(ctx,t);jobs.draw(ctx);}
+    if(!focus){floor.draw(ctx,t);if(shift.jobsOn())jobs.draw(ctx);errands.draw(ctx,t);}
     for(const [x,y] of [[111,24],[113,35]])if(shift.near(x,y,5))
       Sprites.nameTag(ctx,staffAccess?"STAFF • OPEN":"STAFF • TALK",x*TS,y*TS-12,"#23536b");
     const nearV = state === "play" && !talk.who ? nearestVehicle() : null;
@@ -1270,7 +1271,7 @@
     stations.forEach(st => dot(st.px, st.py - 16, "#c0392b", Math.max(4, 2.7*u)));
     for(const [x,y] of shift.remaining())dot((x+.5)*TS,(y+.5)*TS,"#00dcb0",Math.max(6,3*u));
     const [,tx,ty]=shift.target();
-    if(shift.s.job>=0||story.active()||shift.s.assignment)dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
+    if(shift.hasTarget())dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
     dot(player.x,player.y-16,"#ff4b3a",5*u);
     // Show the actual parked / driven location, including restored saves.
     vehicles.forEach(v => {
@@ -1430,7 +1431,11 @@
   let blush=0,wrist=0,singNote=0,singTime=0;
   const jobs=shift.jobs=createDepartments(shift,player,saveProgress,toast);
   const foodCourt=createFoodCourt({shift,save:saveProgress,toast,setState});
-  const phone=createPhone({shift,home,jobs,radio,save:saveProgress,toast,canvas,setState,look:playerLook});
+  // Costco errands: bought merchandise goes into the closet and Preston puts it on.
+  const errands=shift.errands=createErrands({shift,save:saveProgress,toast,foodCourt,people:()=>npcs,wear:(cat,id)=>{
+    shift.s.wardrobe={...currentSel(),[cat]:id};shift.s.outfit="custom";dressedDay=null;dress();
+  }});
+  const phone=createPhone({shift,home,jobs,errands,radio,save:saveProgress,toast,canvas,setState,look:playerLook});
   phone.watch=()=>{wrist=3;};
   function drawWrist(){
     const show=Math.max(0,Math.min(1,(3-wrist)*3,wrist*3));
@@ -1451,6 +1456,8 @@
     else if(state==="play"&&!talk.who)phone.open();
   }
   $("phoneBtn").onclick=showPhone;
+  // The task bar opens the Costco task checklist.
+  $("task").onclick=()=>{if(state==="play"&&!talk.who&&!shift.jobsOn())phone.open("Tasks");};
   function exitTruck(){
     if(state!=="play"||!home.road())return;
     if(!home.exitTruck()){toast("Brake to a stop before getting out.");return;}
@@ -1543,7 +1550,7 @@
     $("wCount").textContent=it?(i+1)+"/"+tab.items.length:"–/"+tab.items.length;
     const owned=shift.s.owned;
     $("wList").innerHTML=tab.items.map((x,k)=>{
-      const tag=k===i?"✓":x.price&&!owned.includes(x.id)?money(x.price):x.price?"Owned":"";
+      const tag=k===i?"✓":Wardrobe.locked(x,owned)?"Costco":x.price&&!owned.includes(x.id)?money(x.price):x.price?"Owned":"";
       return `<button class="wRow" data-i="${k}" role="option" aria-selected="${k===i}"><i style="background:${swatch(x)}"></i><span>${x.brand?`<em>${x.brand}</em>`:""}${x.name}</span><b class="${tag[0]==="$"?"price":""}">${tag}</b></button>`;
     }).join("");
     $("wList").querySelector?.("[aria-selected=true]")?.scrollIntoView?.({block:"nearest"});
@@ -1554,21 +1561,32 @@
   }
   function pickCloset(k){
     const tab=closetTabs[closetTab],it=tab.items[(k+tab.items.length)%tab.items.length];
+    if(tab.id!=="outfit"&&Wardrobe.locked(it,shift.s.owned)){
+      $("wTotal").textContent="Buy it at Costco first • tap the task bar → Tasks";$("wTotal").classList.toggle("short",true);Sound.beep(150,.1);return;
+    }
     if(tab.id==="outfit"){draftAuto=!it.pieces;draftSel={...(it.pieces||Wardrobe.rotation(shift.s.day))};}
     else{draftSel[tab.id]=it.id;draftAuto=false;}
     draft=dressed(draftSel,draft.peachFuzz);preview();renderCloset();Sound.beep(660,.03);
   }
-  function closetStep(d){pickCloset(Math.max(0,closetIndex())+d);}
+  // Arrow keys skip Costco pieces Preston hasn't bought yet.
+  function closetStep(d){
+    const tab=closetTabs[closetTab],n=tab.items.length;let k=Math.max(0,closetIndex());
+    for(let i=0;i<n;i++){k=(k+d+n)%n;if(tab.id==="outfit"||!Wardrobe.locked(tab.items[k],shift.s.owned))break;}
+    pickCloset(k);
+  }
   function closetTabStep(d){closetTab=(closetTab+d+closetTabs.length)%closetTabs.length;renderCloset();}
   $("wPrev").onclick=()=>closetStep(-1);
   $("wNext").onclick=()=>closetStep(1);
   $("wTabs").onclick=e=>{const k=e.target?.dataset?.tab;if(k!=null){closetTab=+k;renderCloset();}};
   $("wList").onclick=e=>{const b=e.target?.closest?.("[data-i]");if(b)pickCloset(+b.dataset.i);};
   $("wBadge").onchange=()=>{draftSel.badge=$("wBadge").checked;draftAuto=false;draft=dressed(draftSel,draft.peachFuzz);preview();renderCloset();};
-  $("create").onclick=$("edit").onclick=()=>{
-    returnScreen=state;draftAuto=!shift.s.wardrobe;draftSel=currentSel();draft={...playerLook};closetTab=1;
+  // One tap from the HUD (or O on a keyboard) opens Preston's closet.
+  function openCloset(){
+    returnScreen=state;draftAuto=!shift.s.wardrobe;draftSel=currentSel();draft={...playerLook};closetTab=0;
     setState("creator");renderCloset();preview();
-  };
+  }
+  $("create").onclick=$("edit").onclick=openCloset;
+  $("outfitBtn").onclick=()=>{if(state==="play"&&!talk.who)openCloset();};
   $("fuzz").onclick=()=>{draft.peachFuzz=!draft.peachFuzz;preview();};
   $("cancelLook").onclick=()=>setState(returnScreen);
   function saveLook(){
@@ -1590,6 +1608,8 @@
     if(state==="play"&&home.road()){exitTruck();return;}
     if(state!=="play"||talk.who||home.active())return;
     if(story.active()){if(driving)toast("Hop off to help Lou");else story.work();return;}
+    if(shift.s.errand){if(driving)toast("Hop off the forklift first.");else errands.work();return;}
+    if(!shift.jobsOn()){phone.open("Tasks");return;}
     if(shift.s.assignment){
       const takingBreak=shift.s.assignment.id===8&&shift.s.assignment.stage&&canSit();
       if(driving)toast("Hop off the forklift first.");
@@ -1627,6 +1647,7 @@
     if(state==="play"&&!e.repeat&&e.code==="KeyH")cinematic=!cinematic;
     if(!e.repeat&&e.code==="KeyF")work();
     if(!e.repeat&&e.code==="KeyI")badge();
+    if(!e.repeat&&e.code==="KeyO"&&state==="play"&&!talk.who)openCloset();
   });
   if(touchUI.matches){
     $("leftSignal").textContent="◀";$("rightSignal").textContent="▶";

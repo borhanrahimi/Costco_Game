@@ -28,13 +28,14 @@ window.Wardrobe = (() => {
       { id: "ylaShorts", brand: yla, name: "Gym shorts · black", price: 42, look: { pants: "#1c1d21", shorts: true } },
       { id: "ylaShortsGray", brand: yla, name: "Gym shorts · heather gray", price: 42, look: { pants: "#8a8d93", shorts: true } },
     ] },
-    { id: "shoes", label: "Shoes", base: { shoes: "#1c1d22", dressShoes: false, cowboyBoots: false, western: false }, items: [
+    { id: "shoes", label: "Shoes", base: { shoes: "#1c1d22", dressShoes: false, cowboyBoots: false, western: false, sneakerTrim: null }, items: [
       { id: "blackSneakers", name: "Black sneakers", look: { shoes: "#1c1d22" } },
       { id: "whiteSneakers", name: "White sneakers", look: { shoes: "#eff1f3" } },
       { id: "suitShoes", name: "Suit shoes", look: { shoes: "#0d0d10", dressShoes: true } },
       { id: "loafers", name: "Brown loafers", look: { shoes: "#503624" } },
       { id: "boots", name: "Cowboy boots", look: { shoes: "#633a23", cowboyBoots: true } },
       { id: "runners", name: "Orange running shoes", look: { shoes: "#f06a2a" } },
+      { id: "costcoSneakers", brand: "Kirkland", errand: "sneakers", name: "Kirkland Signature sneakers", look: { shoes: "#f6f6f2", sneakerTrim: ["#c8102e", "#005daa"] } },
     ] },
     { id: "extra", label: "Extras", base: { vest: null, tie: null }, items: [
       { id: "none", name: "Nothing extra", look: {} },
@@ -42,6 +43,15 @@ window.Wardrobe = (() => {
       { id: "tie", name: "Maroon tie", look: { tie: "#6b2737" } },
       { id: "vestTie", name: "Sweater vest + tie", look: { vest: "#8a6a45", tie: "#6b2737" } },
       { id: "navyTie", name: "Navy tie", look: { tie: "#22385c" } },
+    ] },
+    // Hats and socks start empty; the Kirkland pieces are bought on a Costco errand.
+    { id: "hat", label: "Hats", base: { cap: null, capPatch: false }, items: [
+      { id: "none", name: "No hat", look: {} },
+      { id: "costcoCap", brand: "Kirkland", errand: "cap", name: "Kirkland Signature cap", look: { cap: "#1d3566", capPatch: true } },
+    ] },
+    { id: "socks", label: "Socks", base: { socks: null }, items: [
+      { id: "plain", name: "Plain socks", look: {} },
+      { id: "costcoSocks", brand: "Kirkland", errand: "socks", name: "Kirkland Signature athletic socks", look: { socks: ["#f6f6f2", "#c8102e", "#005daa"] } },
     ] },
   ];
   // Full looks. "auto" follows the daily rotation (classic, grandpa, western).
@@ -66,5 +76,7 @@ window.Wardrobe = (() => {
   function unpaid(sel, owned) {
     return categories.map(c => find(c.id, sel[c.id])).filter(i => i && i.price && !owned.includes(i.id));
   }
-  return { categories, presets, find, rotation, compose, unpaid };
+  // Errand pieces can only be worn once Preston has bought them at Costco.
+  const locked = (item, owned) => !!item?.errand && !owned.includes(item.id);
+  return { categories, presets, find, rotation, compose, unpaid, locked };
 })();

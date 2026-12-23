@@ -30,8 +30,9 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   delete s.collected;
   stockCorrals();s.frontCarts??=20;
   const corralCarts=c=>s.corrals[c.key]||0;
-  const remaining=()=>s.job===0?corrals.filter(c=>corralCarts(c)>0).map(c=>[c.x,c.y+4]):[];
-  const cartCount=()=>!s.storyOn&&!s.assignment&&!driving()&&(s.job===0||s.job===1)?s.carts:0;
+  const jobsOn=()=>!!window.Game?.features?.shiftJobs;
+  const remaining=()=>jobsOn()&&s.job===0?corrals.filter(c=>corralCarts(c)>0).map(c=>[c.x,c.y+4]):[];
+  const cartCount=()=>jobsOn()&&!s.storyOn&&!s.assignment&&!driving()&&(s.job===0||s.job===1)?s.carts:0;
   // Stand at the corral's open end, on the drive aisle.
   const approach=c=>[c.x,c.y+8];
   const distance=([x,y])=>Math.hypot(player.x/32-x-.5,player.y/32-y-.8);
@@ -62,6 +63,8 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
   const loaded=()=>s.job===6||s.job===8;
   function target(){
     if(s.storyOn&&api.story?.active())return api.story.target();
+    if(s.errand&&api.errands)return api.errands.target();
+    if(!jobsOn())return ["Tap to choose a Costco task",player.x/32-.5,player.y/32-.8];
     if(s.assignment&&api.jobs)return api.jobs.target();
     if(s.job===0){const c=closest();return ["Collect carts "+s.carts+"/10"+(c?" • corral has "+corralCarts(c):""),...(c?approach(c):[114,91])];}
     if(s.job<0)return ["Clock in",player.x/32,player.y/32];
@@ -156,8 +159,14 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
     $("count").textContent="D"+s.day+" "+String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0")+"  $"+cash();
     $("energy").value=s.energy;
     const [label,x,y,person]=target();
+    if(!jobsOn()){
+      // Costco tasks only: the bar names the active task, or invites a tap to pick one.
+      $("task").textContent=s.storyOn||s.errand?(person?"TALK":"TASK")+" · "+label:"☐ TASKS · Tap to choose";
+      $("work").textContent="WORK";
+    }else{
     $("task").textContent=(person?"TALK":touch?(driving()?"LIFT":"WORK"):"F")+" · "+label+(driving()?" · "+Math.ceil(s.battery)+"% "+(s.forks?"↑":"↓"):"");
-    $("work").textContent=s.storyOn||s.assignment?"WORK":s.job<0?"START":driving()?"LIFT":"WORK";
+    $("work").textContent=s.storyOn||s.assignment||s.errand?"WORK":s.job<0?"START":driving()?"LIFT":"WORK";
+    }
     const g=$("radar").getContext("2d");
     g.save();g.scale(136/Game.map.lot.width,102/Game.map.lot.depth);
     g.drawImage($("baseMap"),0,0,Game.map.lot.width,Game.map.lot.depth);
@@ -175,8 +184,11 @@ window.createShift = ({saved,player,people,lift,driving,toast,save}) => {
       "Best friends   "+closeFriends.join(" · "),
       "Coworkers   "+(Object.entries(s.friends).filter(([name])=>name!=="Amanda"&&!closeFriends.includes(name)).map(([n,b])=>n+" "+b+"/5").join(" · ")||"Talk to coworkers"),
       "Carlos rivalry   "+s.crashes+" bumps",
-      "",...jobs.map(([name],i)=>(i<s.job||s.job<0?"✓ ":i===s.job?"▶ ":"  ")+name)].join("\n");
+      "",...(jobsOn()?jobs.map(([name],i)=>(i<s.job||s.job<0?"✓ ":i===s.job?"▶ ":"  ")+name):
+        ["COSTCO TASKS",...(api.errands?.list||[]).map(e=>(api.errands.checked(e)?"✓ ":s.errand?.id===e.id?"▶ ":"☐ ")+e.task)])].join("\n");
   }
-  const api={s,carts,buddies:closeFriends.map(name=>people.find(n=>n.name===name)),remaining,cartCount,target,tick,greet,extra,work,crash,card,rush,loaded,near};
+  // Whether the gold marker and map pin have somewhere to point.
+  const hasTarget=()=>!!(s.storyOn||s.errand||jobsOn()&&(s.job>=0||s.assignment));
+  const api={s,jobsOn,hasTarget,carts,buddies:closeFriends.map(name=>people.find(n=>n.name===name)),remaining,cartCount,target,tick,greet,extra,work,crash,card,rush,loaded,near};
   return api;
 };

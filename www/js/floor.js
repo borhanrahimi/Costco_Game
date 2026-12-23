@@ -107,10 +107,10 @@ window.createFloor = (shift,player,solid) => {
   }
   function draw(g,t){
     const s=shift.s;
-    if(!s.storyOn&&!s.assignment){
+    if(!s.storyOn&&!s.assignment&&shift.jobsOn()){
       if(player.dir!=="up")train(g);
     }
-    if(s.job===3&&!s.storyOn){
+    if(s.job===3&&!s.storyOn&&shift.jobsOn()){
       const [,x,y]=shift.target();
       g.fillStyle="#458ebacc";g.beginPath();g.ellipse(x*32+16,y*32+16,28,11,0,0,7);g.fill();
       g.fillStyle="#bdedff";g.fillRect(x*32,y*32+11,16,3);
@@ -120,7 +120,7 @@ window.createFloor = (shift,player,solid) => {
     g.strokeStyle="#f2ba30";g.lineWidth=3;g.strokeRect(110*32,71*32,80,70);
     g.fillStyle="#dba529";g.font="bold 12px monospace";g.fillText("CHARGE",110*32+14,72*32+6);
     if(!s.found){g.fillStyle="#ffbf20";g.beginPath();g.arc(40*32+16,83*32+15,6,0,7);g.fill();}
-    if(s.job>=0||s.storyOn||s.assignment){
+    if(shift.hasTarget()){
       const [,x,y]=shift.target();
       g.save();g.translate((x+.5)*32,y*32-36+4*Math.sin(t*4));
       g.fillStyle="#ffcf33";g.strokeStyle="#473519";g.beginPath();

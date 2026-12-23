@@ -53,7 +53,7 @@
   #energy::-webkit-progress-bar {background:#354257}
   #energy::-webkit-progress-value {background:#6bddb1}
   .hudbtn,#dashKeys .hudbtn {border-radius:13px;font:700 13px var(--body);letter-spacing:0;border:var(--edge);background:var(--panel)}
-  #phoneBtn,#badge,#mapBtn {display:grid;justify-items:center;align-content:center;gap:1px;min-width:46px;padding:0 4px;font:750 9px var(--body)}
+  #phoneBtn,#outfitBtn,#badge,#mapBtn {display:grid;justify-items:center;align-content:center;gap:1px;min-width:46px;padding:0 4px;font:750 9px var(--body)}
   .hud svg {display:block;width:21px;height:21px;fill:none;stroke:#ffdd94;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   #task {
     top:52px;background:var(--panel);border-radius:10px;border-left:3px solid var(--gold);

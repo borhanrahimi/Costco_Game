@@ -24,6 +24,10 @@ for (const src of scripts){
   new vm.Script(fs.readFileSync(path.join(www,src),'utf8'), {filename:src}).runInContext(sandbox);
 }
 const {Game, Tiles, Input} = sandbox;
+// The shipped game has the regular shift jobs switched off (Costco tasks only).
+assert.equal(Game.features.shiftJobs,false,'Shift jobs ship switched off for now');
+// The checks below still cover those jobs, so they stay working for later.
+Game.features.shiftJobs=true;
 const map=Game.map, width=map.tiles[0].length;
 assert(map.tiles.every(row=>row.length===width), 'Map rows differ');
 for (const row of map.tiles) for (const tile of row) assert(tile in Tiles.LEGEND, `Unknown tile ${tile}`);
@@ -644,4 +648,28 @@ useAt(305,295);assert(home.road());
 career.s.manualPark=true;home.navigate(0);home.drive(false);
 home.p.distance=3599;home.p.speed=65;pickup.step(.03);
 assert(home.p.parking);pickup.talk();pickup.step(.02);assert.equal(home.p.place,"store");
+// Costco errands: grab merchandise, pay at Borhan's register, wear it right away.
+{
+  const er=sim.shift.errands,st=sim.shift.s,before=st.cash,work=()=>er.work();
+  assert(sandbox.Wardrobe.locked(sandbox.Wardrobe.find('shoes','costcoSneakers'),st.owned.filter(id=>id!=='costcoSneakers')),'Costco sneakers stay locked until bought');
+  for(const e of er.list.filter(e=>e.grab))assert(!sim.blocked((e.grab[0]+.5)*32,(e.grab[1]+1)*32-2,sim.player),`Errand spot for ${e.id} must be walkable`);
+  er.choose('sneakers');sim.teleport(59,41);work();
+  assert.equal(st.errand?.stage,1,'Grabbing the sneakers moves the errand to checkout');
+  const [,bx,by]=er.target();sim.teleport(Math.round(bx),Math.round(by)+1);work();
+  assert(!st.errand&&st.owned.includes('costcoSneakers'),'Paying at the register finishes the sneaker errand');
+  assert.equal(Math.round((before-st.cash)*100),1999,'Sneakers cost $19.99');
+  assert(sim.look.sneakerTrim,'Preston wears the sneakers after buying them');
+}
+// Tasks-only mode: no shift job on the bar, WORK opens the Costco checklist.
+{
+  Game.features.shiftJobs=false;
+  const st=sim.shift.s;delete st.errand;
+  sim.shift.tick(1,0);
+  assert(/TASKS/.test(element('task').textContent),'The task bar invites picking a Costco task');
+  assert(!sim.shift.hasTarget()&&sim.shift.remaining().length===0&&sim.shift.cartCount()===0,'No shift job markers while jobs are off');
+  sim.shift.errands.choose('chicken');sim.shift.tick(1,0);
+  assert(/rotisserie chicken/.test(element('task').textContent)&&sim.shift.hasTarget(),'An active task shows on the bar with a marker');
+  sim.shift.errands.choose(null);
+  Game.features.shiftJobs=true;
+}
 console.log(`PASS: ${scripts.length} scripts; ${width}×${map.tiles.length} map; ${map.props.length} fixtures; assets, spawns, doors, reachability, dialogue, forklift exit, saving, input.`);

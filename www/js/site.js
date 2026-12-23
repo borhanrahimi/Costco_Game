@@ -40,6 +40,6 @@ window.drawSite=(g,player,shift)=>{
   const pin=(x,y,color,r)=>{disk(x+.5,y+.5,r+3,"#132030");disk(x+.5,y+.5,r+1,"#ffffff");disk(x+.5,y+.5,r-1,color);};
   for(const [x,y] of shift.remaining())pin(x,y,"#00dcb0",7);
   const [,x,y]=shift.target();
-  if(shift.s.job>=0||shift.s.assignment||shift.s.storyOn)pin(x,y,"#ffbf12",8);
+  if(shift.hasTarget())pin(x,y,"#ffbf12",8);
   pin(player.x/32-.5,player.y/32-.8,"#ff433a",6);
 };
