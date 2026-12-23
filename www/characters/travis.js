@@ -1,11 +1,13 @@
 // Travis drives a forklift on night merch.
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Travis",
   role: "Night merch",
+  portrait: "characters/portraits/travis-64.png",
+  portraitLarge: "characters/portraits/travis-128.png",
   position: { x: 10, y: 64, facing: "left" },
   look: {
     ...Outfit.forklift, hair: Colors.hair[1], skin: Colors.skin[1], cap: "#2b2f36", stubble: true,
+    eyes: "#517891", moustache: true,
   },
   voice: { pitch: 280, wave: "triangle" },
   conversation: [

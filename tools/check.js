@@ -24,6 +24,10 @@ for (const src of scripts){
   new vm.Script(fs.readFileSync(path.join(www,src),'utf8'), {filename:src}).runInContext(sandbox);
 }
 const {Game, Tiles, Input} = sandbox;
+// The shipped game has the regular shift jobs switched off (Costco tasks only).
+assert.equal(Game.features.shiftJobs,false,'Shift jobs ship switched off for now');
+// The checks below still cover those jobs, so they stay working for later.
+Game.features.shiftJobs=true;
 const map=Game.map, width=map.tiles[0].length;
 assert(map.tiles.every(row=>row.length===width), 'Map rows differ');
 for (const row of map.tiles) for (const tile of row) assert(tile in Tiles.LEGEND, `Unknown tile ${tile}`);
@@ -43,7 +47,18 @@ for (const prop of map.props){
     occupied.set(key,prop.type);
   }
 }
-for(const person of [Game.player,...Game.characters]) for(const key of ['portrait','portraitLarge']) if(person[key]) assert(fs.existsSync(path.join(www,person[key])), `Missing portrait ${person[key]}`);
+const portraits=new Map();
+for(const person of [Game.player,...Game.characters]){
+  for(const [key,size] of [['portrait',64],['portraitLarge',128]]){
+    const src=person[key];
+    assert(src,`Missing ${key} for ${person.name}`);
+    const png=fs.readFileSync(path.join(www,src));
+    assert.equal(png.toString('ascii',1,4),'PNG',src);
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[size,size],src);
+  }
+  assert(![...portraits.values()].includes(person.portraitLarge),`Shared portrait for ${person.name}`);
+  portraits.set(person.name,person.portraitLarge);
+}
 for(const person of [...Game.characters,...Game.stations]) for(const line of person.conversation||[]) if(line.sound) assert(fs.existsSync(path.join(www,line.sound)),`Missing sound ${line.sound}`);
 const debug=Game.debug;
 assert(!debug.blocked(debug.player.x,debug.player.y,debug.player),'Invalid player spawn');
@@ -150,10 +165,19 @@ for(let y=0;y<map.tiles.length;y++) for(let x=0;x<width;x++) if(map.tiles[y][x]=
 // Start and complete every existing employee conversation without editing dialogue.
 element('startBtn').onclick();
 for(const n of debug.people){
-  debug.teleport(Math.floor(n.px/32)-1,Math.floor(n.py/32));
+  // Stay close to the intended speaker at shared counters like Member Pick Up.
+  debug.player.x=n.px-8;
+  debug.player.y=n.py;
   debug.talk(); assert(!element('dialog').hidden,`Cannot talk to ${n.name}`);
   if(n.name==='Carlos')assert(n.madT>0,'Carlos must get angry as soon as conversation starts');
-  for(let i=0;i<n.lines.length*2;i++) debug.talk();
+  for(const line of n.lines){
+    if(portraits.has(line.who)){
+      assert.equal(element('dPortrait').hidden,false,line.who);
+      assert.equal(element('dPortrait').src,portraits.get(line.who),line.who);
+      assert.equal(element('dFace').hidden,true,line.who);
+    }
+    debug.talk();debug.talk();
+  }
   assert(element('dialog').hidden,`Cannot close conversation with ${n.name}`);
   if(n.name==='JR'){
     assert.equal(n.dir,'right');
@@ -301,6 +325,9 @@ sim.player.dir='right';
 assert.equal(sim.cars.near()?.who,'Carlos','The same gap must reach the Gladiator passenger door when facing it');
 sim.teleport(104,94);
 assert.equal(sim.cars.near()?.who,'Omar','The gap beside the Jetta must reach its passenger door');
+sim.teleport(98,94);sim.player.dir='left';
+assert.equal(sim.cars.near()?.who,'Nick','The gap beside the Corvette must reach its driver door');
+assert(sandbox.Chatter.every(c=>c.pair.every(name=>Game.characters.some(p=>p.name===name))),'Every chatter pair must name existing coworkers');
 sim.teleport(101,94);sim.player.dir='left';
 sim.cars.open('Borhan');
 assert.equal(sim.state,'car','Opening the Altima must move the camera inside the car');
@@ -386,15 +413,34 @@ assert(peak>4,'Rush should grow checkout line');
 assert(element('toast').hidden,'Unexpected announcement during two minutes of shopping traffic');
 // July side story uses its own checkpoints and keeps the regular shift intact.
 element('badge').onclick();element('edit').onclick();
-element('outfit').value='grandpa';element('outfit').onchange();element('applyLook').onclick();
+// The closet: full outfits, then single pieces mixed freely.
+sim.closet.pick('outfit','grandpa');element('applyLook').onclick();
 assert(sim.look.dressShoes&&sim.look.tie,'The grandpa outfit needs suit shoes and a tie');
 element('edit').onclick();
-element('outfit').value='western';element('outfit').onchange();
+sim.closet.pick('outfit','western');
 element('fuzz').onclick();element('applyLook').onclick();
-assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.outfit,"western");
-element('edit').onclick();element('outfit').value='gym';element('outfit').onchange();element('cancelLook').onclick();
-assert.equal(shift.s.outfit,'western');
+assert.equal(JSON.parse(saved.get("prestons-shift-save-v1")).shift.wardrobe.top,"blackWestern");
+element('edit').onclick();sim.closet.pick('outfit','gym');element('cancelLook').onclick();
+assert.equal(shift.s.wardrobe.top,'blackWestern','Cancel keeps the saved look');
 assert(!sim.look.dressShoes&&!sim.look.tie,'Changing out of the grandpa outfit drops the suit shoes and tie');
+// Mix pieces: any top with any pants and shoes.
+element('edit').onclick();
+sim.closet.pick('top','creamDress');sim.closet.pick('bottom','jeans');sim.closet.pick('shoes','suitShoes');sim.closet.pick('extra','none');
+element('applyLook').onclick();
+assert(sim.look.shirt==='#ece6d4'&&sim.look.pants==='#36577e'&&sim.look.dressShoes&&!sim.look.vest,'Pieces must combine freely');
+// YoungLA costs money once; after that it's owned.
+const closetCash=shift.s.cash;
+element('edit').onclick();sim.closet.pick('top','ylaPumpBlack');sim.closet.pick('bottom','ylaShorts');element('applyLook').onclick();
+assert.equal(shift.s.cash,closetCash-87,'YoungLA pieces are paid for at checkout');
+assert(sim.look.shorts&&sim.look.chestPrint,'YoungLA shorts and tee must show on Preston');
+assert(shift.s.owned.includes('ylaPumpBlack')&&shift.s.owned.includes('ylaShorts'));
+element('edit').onclick();sim.closet.pick('top','sageTee');sim.closet.pick('top','ylaPumpBlack');element('applyLook').onclick();
+assert.equal(shift.s.cash,closetCash-87,'Owned YoungLA pieces are free to wear again');
+const rich=shift.s.cash;shift.s.cash=10;
+element('edit').onclick();sim.closet.pick('bottom','ylaJoggers');
+assert.equal(sim.closet.save(),false,'Without enough cash the YoungLA haul must not go through');
+element('cancelLook').onclick();shift.s.cash=rich;
+element('edit').onclick();sim.closet.pick('outfit','western');element('applyLook').onclick();
 assert(shift.s.peachFuzz&&Game.player.look.casio);
 element('toggleStory').onclick();
 assert(sim.story.active());assert(!element('cinema').hidden);
@@ -602,4 +648,28 @@ useAt(305,295);assert(home.road());
 career.s.manualPark=true;home.navigate(0);home.drive(false);
 home.p.distance=3599;home.p.speed=65;pickup.step(.03);
 assert(home.p.parking);pickup.talk();pickup.step(.02);assert.equal(home.p.place,"store");
+// Costco errands: grab merchandise, pay at Borhan's register, wear it right away.
+{
+  const er=sim.shift.errands,st=sim.shift.s,before=st.cash,work=()=>er.work();
+  assert(sandbox.Wardrobe.locked(sandbox.Wardrobe.find('shoes','costcoSneakers'),st.owned.filter(id=>id!=='costcoSneakers')),'Costco sneakers stay locked until bought');
+  for(const e of er.list.filter(e=>e.grab))assert(!sim.blocked((e.grab[0]+.5)*32,(e.grab[1]+1)*32-2,sim.player),`Errand spot for ${e.id} must be walkable`);
+  er.choose('sneakers');sim.teleport(59,41);work();
+  assert.equal(st.errand?.stage,1,'Grabbing the sneakers moves the errand to checkout');
+  const [,bx,by]=er.target();sim.teleport(Math.round(bx),Math.round(by)+1);work();
+  assert(!st.errand&&st.owned.includes('costcoSneakers'),'Paying at the register finishes the sneaker errand');
+  assert.equal(Math.round((before-st.cash)*100),1999,'Sneakers cost $19.99');
+  assert(sim.look.sneakerTrim,'Preston wears the sneakers after buying them');
+}
+// Tasks-only mode: no shift job on the bar, WORK opens the Costco checklist.
+{
+  Game.features.shiftJobs=false;
+  const st=sim.shift.s;delete st.errand;
+  sim.shift.tick(1,0);
+  assert(/TASKS/.test(element('task').textContent),'The task bar invites picking a Costco task');
+  assert(!sim.shift.hasTarget()&&sim.shift.remaining().length===0&&sim.shift.cartCount()===0,'No shift job markers while jobs are off');
+  sim.shift.errands.choose('chicken');sim.shift.tick(1,0);
+  assert(/rotisserie chicken/.test(element('task').textContent)&&sim.shift.hasTarget(),'An active task shows on the bar with a marker');
+  sim.shift.errands.choose(null);
+  Game.features.shiftJobs=true;
+}
 console.log(`PASS: ${scripts.length} scripts; ${width}×${map.tiles.length} map; ${map.props.length} fixtures; assets, spawns, doors, reachability, dialogue, forklift exit, saving, input.`);

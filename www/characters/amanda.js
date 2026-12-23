@@ -1,11 +1,14 @@
-// Amanda works Membership. Appearance can be refined from a photo later.
+// Amanda works Membership.
 Game.addCharacter({
   name: "Amanda",
   role: "Membership",
+  portrait: "characters/portraits/amanda-64.png",
+  portraitLarge: "characters/portraits/amanda-128.png",
   // Stand on the visible aisle side of the wide Membership counter artwork.
   position: { x: 113, y: 70, facing: "left" },
   look: {
     ...Outfit.staff,
+    headWidthScale: .65, waves: true, friendlySmile: true,
     hair: "#493025", skin: "#dca485",
     longHair: true,
     shirt: "#eee8df", badge: true,

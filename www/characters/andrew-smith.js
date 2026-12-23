@@ -1,11 +1,13 @@
 // Andrew Smith checks receipts at the exit door.
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Andrew Smith",
   role: "Exit door",
+  portrait: "characters/portraits/andrew-smith-64.png",
+  portraitLarge: "characters/portraits/andrew-smith-128.png",
   position: { x: 117, y: 79, facing: "down" },
   look: {
     ...Outfit.staff, hair: Colors.hair[3], skin: Colors.skin[2],
+    fringe: true, headWidthScale: .95, thickBrows: true,
   },
   voice: { pitch: 380, wave: "triangle" },
   conversation: [

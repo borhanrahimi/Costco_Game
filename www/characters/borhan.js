@@ -1,6 +1,5 @@
 // characters/borhan.js — Borhan (Cashier, register 3)
-// Matched to his portrait: thick curly black hair, black glasses,
-// moustache and light stubble, plus his employee name badge.
+// The staff portrait uses the team uniform. On shift he wears his red polo.
 
 Game.addCharacter({
   name: "Borhan",
@@ -13,12 +12,13 @@ Game.addCharacter({
 
   look: {
     ...Outfit.staff,
-    hair: Colors.hair[3],
-    skin: "#e2a071",
-    curly: true,
-    glasses: true,
-    moustache: true,
-    stubble: true,
+    headWidthScale: .9, friendlySmile: true,
+    hair: "#211c1d", skin: "#c58b68", eyes: "#402d25",
+    quiff: true, sweptFade: true,
+    glasses: true, roundGlasses: true,
+    moustache: true, beard: true, trimmedBeard: true,
+    vest: null, shirt: "#9b1934", collared: true,
+    lanyard: "#24222e",
     badge: true,
   },
 

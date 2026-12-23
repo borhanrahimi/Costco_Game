@@ -13,9 +13,10 @@ Game.addCharacter({
 
   look: {
     ...Outfit.staff,
-    hair: Colors.hair[0],
-    skin: "#c98b62",
-    longHair: true,
+    headWidthScale: .89, friendlySmile: true, wideSmile: true,
+    hair: "#201916", skin: "#c48757", eyes: "#382018",
+    thickBrows: true, featheredHair: true,
+    shirt: "#192339", collared: true, wristwatch: "#202125",
     badge: true,
   },
 

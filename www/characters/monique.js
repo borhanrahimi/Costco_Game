@@ -1,11 +1,13 @@
 // Monique works the Member Pick Up counter beside Missy.
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Monique",
   role: "MPU",
+  portrait: "characters/portraits/monique-64.png",
+  portraitLarge: "characters/portraits/monique-128.png",
   position: { x: 116, y: 44, facing: "left" },
   look: {
     ...Outfit.staff, hair: Colors.hair[3], skin: Colors.skin[4], curly: true, longHair: true,
+    hoops: true, friendlySmile: true,
   },
   voice: { pitch: 480, wave: "square" },
   conversation: [

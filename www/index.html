@@ -25,6 +25,7 @@
       <div class="spacer"></div>
       <button class="hudbtn" id="radioBtn" hidden>♫</button>
       <button class="hudbtn" id="phoneBtn" aria-label="Open phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>PHONE</button>
+      <button class="hudbtn" id="outfitBtn" aria-label="Change outfit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l-6 4 3 4 2-1v11h10V10l2 1 3-4-6-4q-2 3-4 3t-4-3z"/></svg>OUTFIT</button>
       <button class="hudbtn" id="badge" aria-label="Employee ID"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8.5" cy="10" r="2"/><path d="M5 16q3-5 7 0m2-6h5m-5 4h4"/></svg>ID</button>
       <button class="hudbtn" id="work">WORK</button>
       <div id="task"></div>
@@ -120,21 +121,26 @@
       </div>
     </section>
     <div id="cinema" hidden><div class="sceneText"><strong id="sceneName"></strong><p id="caption"></p><button id="nextScene" class="hudbtn">Continue ▸</button></div></div>
-    <div class="overlay" id="creator" hidden><div class="card">
-      <div class="eyebrow">Preston • Casio A168</div>
-      <canvas id="preview" width="800" height="430" aria-label="Preston wearing his Casio A168"></canvas>
-      <label class="outfitChoice">Outfit
-        <select id="outfit">
-          <option value="auto">Automatic rotation</option>
-          <option value="classic">Pink stripes · trousers</option>
-          <option value="western">Black shirt · jeans &amp; boots</option>
-          <option value="navy">Navy polo · khakis</option>
-          <option value="gym">Gym tee · joggers</option>
-          <option value="grandpa">Grandpa outfit · suit shoes</option>
-        </select>
-      </label>
-      <button id="fuzz" class="hudbtn"></button>
-      <div class="row"><button id="cancelLook" class="hudbtn">Cancel</button><button id="applyLook" class="btn">Save</button></div>
+    <div class="overlay" id="creator" hidden><div class="closet">
+      <div class="closetView">
+        <canvas id="preview" width="800" height="430" aria-label="Preston in the outfit you are choosing"></canvas>
+        <button id="fuzz" class="hudbtn"></button>
+      </div>
+      <div class="closetMenu">
+        <header><strong>Preston's closet</strong><span id="wCash"></span></header>
+        <div class="wTabs" id="wTabs" role="tablist" aria-label="Clothing categories"></div>
+        <div class="wPick">
+          <button id="wPrev" aria-label="Previous item">◀</button>
+          <div class="wNow"><small id="wBrand"></small><strong id="wItem"></strong></div>
+          <span id="wCount"></span>
+          <button id="wNext" aria-label="Next item">▶</button>
+        </div>
+        <div class="wList" id="wList" role="listbox" aria-label="Items"></div>
+        <label class="wBadge"><input type="checkbox" id="wBadge"> Wear name badge</label>
+        <p id="wTotal" aria-live="polite"></p>
+        <div class="row"><button id="cancelLook" class="hudbtn">Cancel</button><button id="applyLook" class="btn">Save</button></div>
+        <small class="wKeys">← → change item · ↑ ↓ category · Enter save · Esc cancel</small>
+      </div>
     </div></div>
     <div class="overlay" id="mapScreen" hidden>
       <div class="mapwrap">
@@ -163,6 +169,7 @@
   <script src="js/cars.js"></script>
   <script src="js/tiles.js"></script>
   <script src="js/sprites.js"></script>
+  <script src="js/wardrobe.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/input.js"></script>
 
@@ -224,6 +231,8 @@
   <script src="js/a168.js"></script>
   <script src="js/break-room.js"></script>
   <script src="js/car-scene.js"></script>
+  <script src="js/chatter.js"></script>
+  <script src="js/errands.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

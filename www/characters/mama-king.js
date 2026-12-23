@@ -44,8 +44,10 @@
 ];
   Game.addCharacter({
     name:"Mama King",role:"Member / Preston's mom",
+    portrait: "characters/portraits/mama-king-64.png",
+    portraitLarge: "characters/portraits/mama-king-128.png",
     position:{x:62,y:60,facing:"down"},
-    look:{...Outfit.member,hair:"#bda17c",skin:"#f1cbb3",shirt:"#8a4fb0",pants:"#34465c",longHair:true,friendlySmile:true,badge:false},
+    look:{...Outfit.member,hair:"#bda17c",skin:"#f1cbb3",shirt:"#8a4fb0",pants:"#34465c",longHair:true,waves:true,eyes:"#657465",friendlySmile:true,badge:false},
     voice:{pitch:540,wave:"sine"},
     conversation:conversations[0],conversationVariants:conversations,
     nameTag:true,wander:true,

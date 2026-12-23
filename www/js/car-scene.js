@@ -9,6 +9,8 @@ window.createCarScene = ({setState, playerLook, people, onEnd}) => {
     Borhan:{seat:"#b7ab98",seatD:"#968b7a",trim:"#cfc6b6",dash:"#4a4743",liner:"#d9d2c4",stitch:null},
     Omar:{seat:"#2e3035",seatD:"#1f2125",trim:"#55585e",dash:"#25272b",liner:"#8d8f93",stitch:null},
     Carlos:{seat:"#1d1f22",seatD:"#131416",trim:"#2c2f33",dash:"#18191c",liner:"#3a3c40",stitch:"#f08a1c"},
+    // Corvette: red leather sports seats, black dash and carbon trim.
+    Nick:{seat:"#9b1f24",seatD:"#741519",trim:"#26272b",dash:"#151619",liner:"#2c2d31",stitch:"#e9e2d0"},
   };
   let car=null,cab=null,look=null,lines=[],line=-1,time=0,age=0,closing=null,shake=0;
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
@@ -94,14 +96,19 @@ window.createCarScene = ({setState, playerLook, people, onEnd}) => {
     rect(12,118,26,9,"#0d0e10");for(let i=0;i<3;i++)rect(14,120+i*2,22,1,"#3a3c40");
     // Center stack.
     poly([[150,104],[190,106],[200,152],[156,158]],shade(cab.dash,.85));
-    rect(156,110,30,19,"#0c0d10");rect(158,112,26,15,car.who==="Carlos"?"#ff8a2a":"#4aa3df");
+    rect(156,110,30,19,"#0c0d10");rect(158,112,26,15,car.who==="Carlos"?"#ff8a2a":car.who==="Nick"?"#e0322b":"#4aa3df");
     rect(160,114,10,4,"#ffffff66");rect(172,120,10,3,"#ffffff44");
     rect(158,134,12,6,"#0d0e10");rect(173,134,12,6,"#0d0e10");
     oval(164,148,4,4,"#2b2d31");oval(180,148,4,4,"#2b2d31");rect(163,145,2,3,"#d34");rect(179,145,2,3,"#3af");
     if(driverNear){
       // Gauge cluster under its hood, behind the wheel.
-      poly([[66,96],[128,96],[124,112],[70,114]],"#111215");
-      for(const x of [82,108]){oval(x,105,8,6,"#1d2a36");g.strokeStyle="#cfe7ff";g.lineWidth=1;g.beginPath();g.ellipse(x,105,7,5,0,0,Math.PI*2);g.stroke();rect(x-1,101,2,5,"#ff5a3a");}
+      if(car.who==="Nick"){
+        // The Corvette's wide digital cluster.
+        poly([[62,94],[132,94],[128,112],[66,114]],"#111215");rect(70,99,54,11,"#0c1820");rect(72,101,30,3,"#e0322b");rect(104,101,18,7,"#9fd8ff55");
+      }else{
+        poly([[66,96],[128,96],[124,112],[70,114]],"#111215");
+        for(const x of [82,108]){oval(x,105,8,6,"#1d2a36");g.strokeStyle="#cfe7ff";g.lineWidth=1;g.beginPath();g.ellipse(x,105,7,5,0,0,Math.PI*2);g.stroke();rect(x-1,101,2,5,"#ff5a3a");}
+      }
     }else{
       // Glovebox in front of the passenger seat (and the Gladiator's grab bar).
       rect(60,124,76,26,shade(cab.dash,1.1));rect(60,124,76,2,"#0005");rect(90,130,16,3,"#0008");
@@ -114,6 +121,11 @@ window.createCarScene = ({setState, playerLook, people, onEnd}) => {
     poly([[150,160],[246,152],[252,216],[140,216]],shade(cab.trim,.7));
     rect(178,168,6,14,"#1b1c1f");oval(181,166,6,5,"#2a2c30");rect(176,182,10,4,"#0d0e10");
     oval(212,190,9,5,"#0d0e10");oval(230,188,8,4,"#0d0e10");
+    if(car.who==="Nick"){
+      // A 45 lb dumbbell riding in the console and a tub of pre-workout.
+      rect(196,178,34,6,"#3a3d42");for(const x of [190,226])rect(x,170,10,22,"#1c1d20");rect(192,172,6,18,"#2a2c30");
+      rect(160,168,14,18,"#e8452f");rect(160,168,14,4,"#1c1d20");rect(162,176,10,3,"#fff");
+    }
     if(car.who==="Borhan"){rect(206,172,12,18,"#e9e4dc");rect(206,176,12,3,"#5d3b2a");rect(211,164,2,9,"#2e8b57");}
     if(car.who==="Carlos")rect(150,160,96,1,"#f08a1c");
     // Both of these cars are spotless.

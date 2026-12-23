@@ -108,6 +108,12 @@
   let vehicles = [], driving = null, reversing = false, beepT = 0;
   const cam = { x: 0, y: 0 };
 
+  let windowStaff = [];
+  // The pickup window speaks as the person working it, with their portrait and look.
+  function staffFor(st){
+    const w = st.action === "hotdog" && windowStaff.find(n => n.servesAt === "pickup");
+    return w ? { name: w.name, role: w.role, portrait: w.portrait, look: w.look, staffName: w.name } : {};
+  }
   function resetGame(saved = null){
     cold = false; coldTime = 0;banterPhase="waiting";banterTime=4;
     const st = M.start || { x: 2, y: 2, facing: "down" };
@@ -126,6 +132,7 @@
         callouts: c.callouts || null, calloutWait: 5+Math.random()*5,
         calloutTime: 0, lastCallout: -1,
         interactionRange: c.interactionRange || TALK_RANGE,
+        servesAt: c.servesAt || null,
         conversationVariants: c.conversationVariants || null, lastConversation: -1,
         afterConversationThought: c.afterConversationThought || null,
         lines: readConversation(c),
@@ -133,10 +140,14 @@
         talked: false, anim: 0, moving: false, wt: 1 + Math.random() * 3, wdx: 0, wdy: 0, madT: 0,
       };
     });
+    // Window staff (Alex at food court pickup) are drawn behind their counter, not on the floor.
+    windowStaff = npcs.filter(n => n.servesAt);
+    npcs = npcs.filter(n => !n.servesAt);
     stations = Game.stations.map((st, i) => {
       const pos = st.position || { x: 2, y: 2 };
       return { ...st, id: 100 + i, isStation: true, role: st.role || "", lines: readConversation(st),
-               px: (pos.x + .5) * TS, py: (pos.y + 1) * TS, portrait: st.portrait || null, look: {} };
+               px: (pos.x + .5) * TS, py: (pos.y + 1) * TS, portrait: st.portrait || null, look: {},
+               ...staffFor(st) };
     });
     hotdogs = 0; boostT = 0; boostKind = null; $("dogStat").hidden = true;
     thought = null; thoughtT = 5;queuedThoughts=[];
@@ -278,7 +289,7 @@
     return tables.some(p=>shift.near(p.x+.5,p.y+.5,2.1))&&!nearestNpc();
   }
   // Staff cars in the lot. Open a door from the gap beside one and its owner is inside:
-  // Borhan in the Altima's driver seat, Omar and Carlos in their passenger seats.
+  // Borhan and Nick in their driver seats, Omar and Carlos in their passenger seats.
   // side is the way the door swings: +1 east (Altima driver), -1 west (passenger doors).
   const CAR_Y=93,carDoor={open:0,target:0,car:null};
   const CARS=[
@@ -299,9 +310,45 @@
       [["P","Kid, why are you in the passenger seat of your own car?"],["C","Bro, I can't reach the pedals and eat at the same time."],["P","So you just... sit there?"],["C","It's called a lunch break, mijito. Close the door."]],
       [["P","Yo, is this your mom's Jetta?"],["C","It's MY Jetta, bro. I bought it myself."],["P","With what, your allowance?"],["C","With the money I didn't spend on pre-workout."]],
       {grandpa:true,lines:[["C","Why are you dressed like my abuelo?"],["P","These are suit shoes, kid. It's called class."],["C","It's called retirement, mijito."],["P","...Scoot over."]]}]},
+    {who:"Nick",x:96,gap:98,side:1,half:29,L:38,paint:"#6f767d",trim:"#4d5359",color:"#b3262b",
+      sfx:"VROOOM!",intro:"Preston opens the Corvette's door. Nick is in the driver's seat in his cowboy boots, revving it in park.",paintDark:"#565c62",title:"Nick's gray Corvette",role:"Driver's seat • Gray Corvette",lines:[
+      [["P","Bro, why is the Corvette running? You're on break."],["C","Warming up the seats for my glutes, bro. Leg day."],["P","It's ninety degrees outside."],["C","LIGHTWEIGHT, BABY!"]],
+      [["P","Is that a dumbbell in the passenger seat?"],["C","That's my passenger. Forty-five pounds of loyalty."],["P","Does it at least pay for gas?"],["C","It pays in GAINS, bro."]],
+      [["P","How do you even drive this thing in cowboy boots?"],["C","Dual clutch, Preston. The boots stay on."],["P","Bro thinks he's in a country song."],["C","YEAH, BITCH! Now, you wanna upgrade to Executive?"]],
+      [["P","Can I get a ride to In-N-Out?"],["C","Two seats, bro. Me and the dumbbell."],["P","You'd pick a dumbbell over me?"],["C","The dumbbell never skips leg day."]],
+      {grandpa:true,lines:[["C","Bro, you look like you came here to buy a Buick."],["P","These are suit shoes, Nick. It's called class."],["C","Class is cowboy boots and gym shorts. Learn something."],["P","...Close your own door, then."]]}]},
   ];
   for(const c of CARS){c.hx=(c.x+1)*TS+c.side*c.half;c.hy=(CAR_Y+2)*TS+22;c.next=-1;}
-  let shakeT=0;
+  let shakeT=0,lastStride=-1;
+  // Background sound: PA chimes and scanner beeps inside, cars rolling past outside.
+  const amb={chime:35+Math.random()*30,scan:2,car:4};
+  function ambience(dt){
+    if(state!=="play"||home.active())return;
+    if(outside()){
+      if((amb.car-=dt)<=0){
+        amb.car=3+Math.random()*5;
+        const px=player.x/TS,py=player.y/TS;
+        const near=lotLife?.cars.find(c=>c.wait<=0&&c.speed>1&&c.x!=null&&Math.hypot(c.x-px,c.y-py)<9);
+        if(near)Sound.whoosh(.035*(1-Math.hypot(near.x-px,near.y-py)/10));
+      }
+      return;
+    }
+    if((amb.chime-=dt)<=0){amb.chime=50+Math.random()*50;Sound.chime();}
+    // The register bank sits around x 95–105, y 33–47.
+    const px=player.x/TS,py=player.y/TS,lanes=px>88&&px<110&&py>30&&py<50;
+    if(lanes&&(amb.scan-=dt)<=0){amb.scan=.8+Math.random()*2.4;Sound.scan();}
+  }
+  // Whose car is whose: a bobbing name tag with an arrow pointing down at each crew car.
+  const LABEL_COLORS={Preston:"#2f7d4a",Nick:"#8a5a2b"};
+  for(const c of CARS)LABEL_COLORS[c.who]=c.color;
+  function drawCarLabels(t){
+    for(const c of M.lot?.crewCars||[]){
+      const x=(c.x+1)*TS,tip=c.y*TS-8+Math.round(Math.sin(t*2.4+c.x)*2.5),col=LABEL_COLORS[c.who]||"#23536b";
+      ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x-7,tip-11);ctx.lineTo(x+7,tip-11);ctx.lineTo(x,tip);ctx.closePath();ctx.fill();
+      ctx.strokeStyle="#ffffffcc";ctx.lineWidth=1.5;ctx.stroke();
+      Sprites.nameTag(ctx,c.who.toUpperCase(),x,tip-19,col);
+    }
+  }
   function nearCar(){
     if(driving||talk.who||jobs.mounted()||home.active())return null;
     const y=player.y/TS;if(y<CAR_Y-.4||y>CAR_Y+3.2)return null;
@@ -485,6 +532,7 @@
         boostT = 30; boostKind = "energy";
         toast("Order "+ticket+" • Mocha freeze kicks in. Energy boost!");
       }else toast("Order "+ticket+" • "+foodCourt.names(got)+". Energy restored!");
+      errands.collected(got);
     }
     if (who && who.isStation && who.action === "energyDrink"){
       boostT = who.boostSeconds || 30; boostKind = "energy";
@@ -587,6 +635,50 @@
     }
   }
 
+  // Coworkers chatting with each other (js/chatter.js) while Preston is close enough to see.
+  const chat={now:null,wait:6,last:{}};
+  const LINE_SECONDS=3.2;
+  function endChat(){
+    for(const n of chat.now?.people||[]){n.chatting=false;n.bubble=null;}
+    chat.now=null;chat.wait=10+Math.random()*8;
+  }
+  function updateChatter(dt){
+    const nearPreston=(a,b)=>Math.hypot((a.px+b.px)/2-player.x,(a.py+b.py)/2-player.y)<7*TS;
+    if(chat.now){
+      const c=chat.now,[a,b]=c.people;
+      if(state!=="play"||talk.who===a||talk.who===b||!npcs.includes(a)||!npcs.includes(b)||!nearPreston(a,b)){endChat();return;}
+      c.t+=dt;
+      const i=Math.floor(c.t/LINE_SECONDS);
+      if(i>=c.lines.length){endChat();return;}
+      const [who,text]=c.lines[i],speaker=who===a.name?a:b,other=speaker===a?b:a;
+      speaker.bubble=text;other.bubble=null;
+      faceToward(a,b.px,b.py);faceToward(b,a.px,a.py);
+      if(i!==c.line){c.line=i;Sound.voice(speaker.voice);if(speaker.angry)speaker.madT=2;}
+      if(a.banterActor||b.banterActor)banterTime=Math.max(banterTime,4);  // hold the cashier walk-over
+      return;
+    }
+    if(state!=="play"||talk.who||(chat.wait-=dt)>0)return;
+    const options=[];
+    for(const entry of window.Chatter||[]){
+      const [a,b]=entry.pair.map(name=>npcs.find(n=>n.name===name));
+      if(!a||!b||a.chatting||b.chatting)continue;
+      if((a.banterActor||b.banterActor)&&banterPhase!=="waiting")continue;
+      if(Math.hypot(a.px-b.px,a.py-b.py)>7*TS||!nearPreston(a,b))continue;
+      const list=entry.exchanges.map(e=>Array.isArray(e)?{lines:e}:e).filter(e=>!e.grandpa||playerLook.dressShoes);
+      if(list.length)options.push({entry,a,b,list});
+    }
+    if(!options.length){chat.wait=2;return;}
+    const o=options[Math.floor(Math.random()*options.length)],key=o.entry.pair.join("+");
+    let k=Math.floor(Math.random()*o.list.length);
+    if(o.list.length>1&&k===chat.last[key])k=(k+1)%o.list.length;
+    chat.last[key]=k;
+    // Suit-shoe jokes land first the first time Preston shows up in them.
+    const grandpa=o.list.find(e=>e.grandpa);
+    const pick=grandpa&&!chat.last[key+"g"]?(chat.last[key+"g"]=true,grandpa):o.list[k];
+    o.a.chatting=o.b.chatting=true;o.a.moving=o.b.moving=false;
+    chat.now={people:[o.a,o.b],lines:pick.lines,t:0,line:-1};
+  }
+
   // ---------------------------------------------------------------- update
   function outside(){
     return home.active()?!["inside","gym","diner"].includes(home.p.place):player.y>87*TS||player.x>130*TS||
@@ -643,12 +735,20 @@
       const spd = SPEED * power * (driving?throttle:pushing ? .62 : shift.cartCount()?1-.04*shift.cartCount():boost) * (driving ? (driving.speed || 1.5) * (reversing ? .6 : 1) : 1);
       moveEntity(player, mx*spd, my*spd, dt);
       player.anim += Math.hypot(player.x - bx, player.y - by);
+      // One footstep per stride (every second walk frame); carts rattle along with them.
+      const stride=Math.floor(player.anim/20);
+      if(stride!==lastStride){
+        lastStride=stride;
+        if(!driving&&!pushing&&!home.active())Sound.step(outside());
+        if(shift.cartCount()&&stride%2===0)Sound.rattle(shift.cartCount());
+      }
     }
+    ambience(dt);
 
     const traveled=Math.hypot(player.x-startX,player.y-startY);
     if(!player.moving)throttle=0;
     if(driving&&player.moving&&throttle>.7&&traveled===0){shift.crash();throttle=0;}
-    if(!talk.who){shift.tick(dt,traveled);floor.tick(dt);jobs.tick();}
+    if(!talk.who){shift.tick(dt,traveled);floor.tick(dt);if(shift.jobsOn())jobs.tick();}
     const wasCold = cold;
     cold = (M.coldRooms || []).some(room =>
       player.x >= room.x*TS && player.x < (room.x+room.w)*TS &&
@@ -662,6 +762,7 @@
     }
     const thoughts = cold ? coldThoughts : (P.thoughts || []);
     if (talk.who) thought = null;
+    else if (chat.now && !cold){ thought = null; thoughtT = Math.max(thoughtT, 4); }  // let coworkers' bubbles read
     else if (thoughts.length && (thoughtT -= dt) <= 0){
       if (thought){ thought = queuedThoughts.shift() || null; thoughtT = thought ? THOUGHT_SHOW : thoughtGap(); }
       else {
@@ -677,12 +778,14 @@
     }
     if (boostT > 0){ boostT -= dt; if (boostT <= 0){ boostT = 0; boostKind = null; } }
     updateBanter(dt);
+    updateChatter(dt);
     for (const n of npcs){
       if(n.angry){
         const conversing=n===talk.who || (talk.who && curLine().who===n.name) ||
-          (n.banterActor && banterPhase==="speaking");
+          (n.banterActor && banterPhase==="speaking") || (n.chatting && n.bubble);
         n.madT=conversing?2:Math.max(0,n.madT-dt);
       }
+      if(n.chatting){n.moving=false;continue;}
       if(n.banterActor)continue;
       if(n.callouts && n.callouts.length){
         if(Math.hypot(n.px-player.x,n.py-player.y)>n.calloutRange){
@@ -949,7 +1052,7 @@
         const img = Tiles.propImage(it.prop.type==="cartCorral"?"cartCorral:"+shift.carts.count(it.prop):it.prop.type, it.prop.rotation);
         if (img) ctx.drawImage(img, it.prop.x*TS, (it.prop.y + it.prop.size.h)*TS - img.height);
         if(["foodCourtWest","foodCourtTable"].includes(it.prop.type))
-          floor.foodService(ctx,it.prop,t,shift.s.ticket,foodCourt);
+          floor.foodService(ctx,it.prop,t,shift.s.ticket,foodCourt,windowStaff.find(n=>n.servesAt==="pickup"));
         if(it.prop.type==="checkoutLane")floor.register(ctx,it.prop,stockTime);
         if(it.prop.type==="cornerVestibule")glassDoors();
         // A staffed service window reveals the employee behind an opaque facade.
@@ -1025,8 +1128,9 @@
     }
     story.draw(ctx,t);
     drawCarDoor(t);
+    drawCarLabels(t);
     {const c=state==="play"&&!nearestNpc()&&nearCar();if(c)Sprites.nameTag(ctx,c.who.toUpperCase()+"'S DOOR",c.hx+c.side*4,CAR_Y*TS+6,"#c68a1f");}
-    if(!focus){floor.draw(ctx,t);jobs.draw(ctx);}
+    if(!focus){floor.draw(ctx,t);if(shift.jobsOn())jobs.draw(ctx);errands.draw(ctx,t);}
     for(const [x,y] of [[111,24],[113,35]])if(shift.near(x,y,5))
       Sprites.nameTag(ctx,staffAccess?"STAFF • OPEN":"STAFF • TALK",x*TS,y*TS-12,"#23536b");
     const nearV = state === "play" && !talk.who ? nearestVehicle() : null;
@@ -1167,7 +1271,7 @@
     stations.forEach(st => dot(st.px, st.py - 16, "#c0392b", Math.max(4, 2.7*u)));
     for(const [x,y] of shift.remaining())dot((x+.5)*TS,(y+.5)*TS,"#00dcb0",Math.max(6,3*u));
     const [,tx,ty]=shift.target();
-    if(shift.s.job>=0||story.active()||shift.s.assignment)dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
+    if(shift.hasTarget())dot((tx+.5)*TS,(ty+.5)*TS,"#ffd131",6*u);
     dot(player.x,player.y-16,"#ff4b3a",5*u);
     // Show the actual parked / driven location, including restored saves.
     vehicles.forEach(v => {
@@ -1304,21 +1408,20 @@
   // Rotate on shift days so the outfit stays consistent across reloads.
   const dailyLook={shoes:"#1c1d22",...playerLook};
   let dressedDay;
-  const outfits={
-    classic:{},western:{shirt:"#202127",stripes:null,pants:"#36577e",shoes:"#633a23",western:true},
-    navy:{shirt:"#203f63",stripes:null,pants:"#b5966d",shoes:"#503624"},
-    gym:{shirt:"#688487",stripes:null,pants:"#363943",shoes:"#eff1f3",badge:false},
-    // Preston's latest look: sweater vest, tie, slacks and shiny suit shoes.
-    grandpa:{shirt:"#ece6d4",stripes:null,vest:"#8a6a45",tie:"#6b2737",pants:"#57534c",shoes:"#0d0d10",dressShoes:true}
-  };
-  function dressed(choice,fuzz){
-    const automatic=["classic","grandpa","western"][shift.s.day%3];
-    return {...dailyLook,western:false,dressShoes:false,tie:null,peachFuzz:!!fuzz,...(outfits[choice]||outfits[automatic])};
+  // Clothes are picked piece by piece (see wardrobe.js). No saved pick = daily rotation.
+  shift.s.owned??=[];
+  if(!shift.s.wardrobe&&shift.s.outfit&&shift.s.outfit!=="auto"){
+    // Older saves chose a whole outfit from the old menu.
+    const p=Wardrobe.presets.find(p=>p.id===shift.s.outfit);if(p?.pieces)shift.s.wardrobe={...p.pieces};
+  }
+  const currentSel=()=>({...(shift.s.wardrobe||Wardrobe.rotation(shift.s.day))});
+  function dressed(sel,fuzz){
+    return {...dailyLook,western:false,...Wardrobe.compose(sel),peachFuzz:!!fuzz};
   }
   function dress(){
     if(dressedDay===shift.s.day)return;
     dressedDay=shift.s.day;
-    Object.assign(playerLook,dressed(shift.s.outfit,shift.s.peachFuzz));
+    Object.assign(playerLook,dressed(currentSel(),shift.s.peachFuzz));
   }
   dress();
   const intro=createIntro(story,playerLook);
@@ -1328,7 +1431,11 @@
   let blush=0,wrist=0,singNote=0,singTime=0;
   const jobs=shift.jobs=createDepartments(shift,player,saveProgress,toast);
   const foodCourt=createFoodCourt({shift,save:saveProgress,toast,setState});
-  const phone=createPhone({shift,home,jobs,radio,save:saveProgress,toast,canvas,setState,look:playerLook});
+  // Costco errands: bought merchandise goes into the closet and Preston puts it on.
+  const errands=shift.errands=createErrands({shift,save:saveProgress,toast,foodCourt,people:()=>npcs,wear:(cat,id)=>{
+    shift.s.wardrobe={...currentSel(),[cat]:id};shift.s.outfit="custom";dressedDay=null;dress();
+  }});
+  const phone=createPhone({shift,home,jobs,errands,radio,save:saveProgress,toast,canvas,setState,look:playerLook});
   phone.watch=()=>{wrist=3;};
   function drawWrist(){
     const show=Math.max(0,Math.min(1,(3-wrist)*3,wrist*3));
@@ -1349,6 +1456,8 @@
     else if(state==="play"&&!talk.who)phone.open();
   }
   $("phoneBtn").onclick=showPhone;
+  // The task bar opens the Costco task checklist.
+  $("task").onclick=()=>{if(state==="play"&&!talk.who&&!shift.jobsOn())phone.open("Tasks");};
   function exitTruck(){
     if(state!=="play"||!home.road())return;
     if(!home.exitTruck()){toast("Brake to a stop before getting out.");return;}
@@ -1420,21 +1529,87 @@
     drawA168(g,592,215,1.78,shift.s.minutes,shift.s.day);
     $("fuzz").textContent=draft.peachFuzz?"Mustache • three hairs":"Mustache • clean shaven";
   }
-  $("create").onclick=$("edit").onclick=()=>{
-    returnScreen=state;$("outfit").value=shift.s.outfit||"auto";draft={...playerLook};setState("creator");preview();
-  };
-  $("outfit").onchange=()=>{draft=dressed($("outfit").value,draft.peachFuzz);preview();};
+  // ---------------------------------------------------------------- closet
+  // A clothing-store menu: tabs for each category, ◀ ▶ to flip through items, a list to tap.
+  const closetTabs=[{id:"outfit",label:"Outfits",items:Wardrobe.presets},...Wardrobe.categories];
+  let draftSel=null,draftAuto=true,closetTab=1;
+  const money=n=>"$"+n.toLocaleString("en-US");
+  const swatch=it=>{const l=it.pieces?Wardrobe.compose(it.pieces):it.look||{};return l.vest||l.tie||l.shirt||l.pants||l.shoes||"#4b5966";};
+  function closetIndex(){
+    const tab=closetTabs[closetTab];
+    if(tab.id!=="outfit")return tab.items.findIndex(i=>i.id===draftSel[tab.id]);
+    if(draftAuto)return 0;
+    return tab.items.findIndex(p=>p.pieces&&Wardrobe.categories.every(c=>p.pieces[c.id]===draftSel[c.id])&&p.pieces.badge===draftSel.badge);
+  }
+  function renderCloset(){
+    const tab=closetTabs[closetTab],i=closetIndex(),it=tab.items[i];
+    $("wCash").textContent=money(shift.s.cash);
+    $("wTabs").innerHTML=closetTabs.map((t,k)=>`<button data-tab="${k}" aria-pressed="${k===closetTab}">${t.label}</button>`).join("");
+    $("wBrand").textContent=it?.brand||tab.label;
+    $("wItem").textContent=it?it.name:"Custom look";
+    $("wCount").textContent=it?(i+1)+"/"+tab.items.length:"–/"+tab.items.length;
+    const owned=shift.s.owned;
+    $("wList").innerHTML=tab.items.map((x,k)=>{
+      const tag=k===i?"✓":Wardrobe.locked(x,owned)?"Costco":x.price&&!owned.includes(x.id)?money(x.price):x.price?"Owned":"";
+      return `<button class="wRow" data-i="${k}" role="option" aria-selected="${k===i}"><i style="background:${swatch(x)}"></i><span>${x.brand?`<em>${x.brand}</em>`:""}${x.name}</span><b class="${tag[0]==="$"?"price":""}">${tag}</b></button>`;
+    }).join("");
+    $("wList").querySelector?.("[aria-selected=true]")?.scrollIntoView?.({block:"nearest"});
+    $("wBadge").checked=draftSel.badge!==false;
+    const due=Wardrobe.unpaid(draftSel,owned),total=due.reduce((n,x)=>n+x.price,0);
+    $("wTotal").textContent=total?`YoungLA haul: ${due.length} item${due.length>1?"s":""} • ${money(total)} at checkout`:"";
+    $("wTotal").classList.toggle("short",total>shift.s.cash);
+  }
+  function pickCloset(k){
+    const tab=closetTabs[closetTab],it=tab.items[(k+tab.items.length)%tab.items.length];
+    if(tab.id!=="outfit"&&Wardrobe.locked(it,shift.s.owned)){
+      $("wTotal").textContent="Buy it at Costco first • tap the task bar → Tasks";$("wTotal").classList.toggle("short",true);Sound.beep(150,.1);return;
+    }
+    if(tab.id==="outfit"){draftAuto=!it.pieces;draftSel={...(it.pieces||Wardrobe.rotation(shift.s.day))};}
+    else{draftSel[tab.id]=it.id;draftAuto=false;}
+    draft=dressed(draftSel,draft.peachFuzz);preview();renderCloset();Sound.beep(660,.03);
+  }
+  // Arrow keys skip Costco pieces Preston hasn't bought yet.
+  function closetStep(d){
+    const tab=closetTabs[closetTab],n=tab.items.length;let k=Math.max(0,closetIndex());
+    for(let i=0;i<n;i++){k=(k+d+n)%n;if(tab.id==="outfit"||!Wardrobe.locked(tab.items[k],shift.s.owned))break;}
+    pickCloset(k);
+  }
+  function closetTabStep(d){closetTab=(closetTab+d+closetTabs.length)%closetTabs.length;renderCloset();}
+  $("wPrev").onclick=()=>closetStep(-1);
+  $("wNext").onclick=()=>closetStep(1);
+  $("wTabs").onclick=e=>{const k=e.target?.dataset?.tab;if(k!=null){closetTab=+k;renderCloset();}};
+  $("wList").onclick=e=>{const b=e.target?.closest?.("[data-i]");if(b)pickCloset(+b.dataset.i);};
+  $("wBadge").onchange=()=>{draftSel.badge=$("wBadge").checked;draftAuto=false;draft=dressed(draftSel,draft.peachFuzz);preview();renderCloset();};
+  // One tap from the HUD (or O on a keyboard) opens Preston's closet.
+  function openCloset(){
+    returnScreen=state;draftAuto=!shift.s.wardrobe;draftSel=currentSel();draft={...playerLook};closetTab=0;
+    setState("creator");renderCloset();preview();
+  }
+  $("create").onclick=$("edit").onclick=openCloset;
+  $("outfitBtn").onclick=()=>{if(state==="play"&&!talk.who)openCloset();};
   $("fuzz").onclick=()=>{draft.peachFuzz=!draft.peachFuzz;preview();};
   $("cancelLook").onclick=()=>setState(returnScreen);
-  $("applyLook").onclick=()=>{
-    shift.s.outfit=$("outfit").value;shift.s.peachFuzz=draft.peachFuzz;
+  function saveLook(){
+    // YoungLA pieces are paid for once, at checkout.
+    const due=Wardrobe.unpaid(draftSel,shift.s.owned),total=due.reduce((n,x)=>n+x.price,0);
+    if(total>shift.s.cash){$("wTotal").textContent="Not enough cash for this YoungLA haul.";$("wTotal").classList.toggle("short",true);Sound.beep(150,.12);return false;}
+    if(total){
+      shift.s.cash-=total;shift.s.owned.push(...due.map(x=>x.id));
+      shift.s.ledger??=[];shift.s.ledger.unshift(["YoungLA • "+due.length+(due.length>1?" items":" item"),-total]);shift.s.ledger=shift.s.ledger.slice(0,32);
+      toast("YoungLA haul • -"+money(total)+" • Worth it.");
+    }
+    shift.s.wardrobe=draftAuto?null:{...draftSel};shift.s.outfit=draftAuto?"auto":"custom";
+    shift.s.peachFuzz=draft.peachFuzz;
     dressedDay=null;dress();
-    setState(returnScreen);saveProgress(true);
-  };
+    setState(returnScreen);saveProgress(true);return true;
+  }
+  $("applyLook").onclick=saveLook;
   function work(){
     if(state==="play"&&home.road()){exitTruck();return;}
     if(state!=="play"||talk.who||home.active())return;
     if(story.active()){if(driving)toast("Hop off to help Lou");else story.work();return;}
+    if(shift.s.errand){if(driving)toast("Hop off the forklift first.");else errands.work();return;}
+    if(!shift.jobsOn()){phone.open("Tasks");return;}
     if(shift.s.assignment){
       const takingBreak=shift.s.assignment.id===8&&shift.s.assignment.stage&&canSit();
       if(driving)toast("Hop off the forklift first.");
@@ -1452,6 +1627,13 @@
   addEventListener("keydown",e=>{
     if(state==="break"){if(e.code==="Escape")breakRoom.leave();return;}
     if(state==="car"){if(e.code==="Escape")carScene.shut();return;}
+    if(state==="creator"){
+      const keys={ArrowLeft:()=>closetStep(-1),KeyA:()=>closetStep(-1),ArrowRight:()=>closetStep(1),KeyD:()=>closetStep(1),
+        ArrowUp:()=>closetTabStep(-1),KeyW:()=>closetTabStep(-1),KeyQ:()=>closetTabStep(-1),ArrowDown:()=>closetTabStep(1),KeyS:()=>closetTabStep(1),KeyE:()=>closetTabStep(1),
+        Enter:()=>saveLook(),Escape:()=>setState(returnScreen)};
+      if(keys[e.code]&&e.target?.tagName!=="INPUT"||e.code==="Escape"||e.code==="Enter"){e.preventDefault?.();keys[e.code]?.();}
+      return;
+    }
     if(state==="play"&&["Equal","Minus"].includes(e.code))adjustZoom(e.code==="Equal" ? .1 : -.1);
     if(!e.repeat&&(e.code==="KeyP"||e.code==="Escape"&&state==="phone"))showPhone();
     if(state==="play"&&!talk.who&&!e.repeat){
@@ -1465,6 +1647,7 @@
     if(state==="play"&&!e.repeat&&e.code==="KeyH")cinematic=!cinematic;
     if(!e.repeat&&e.code==="KeyF")work();
     if(!e.repeat&&e.code==="KeyI")badge();
+    if(!e.repeat&&e.code==="KeyO"&&state==="play"&&!talk.who)openCloset();
   });
   if(touchUI.matches){
     $("leftSignal").textContent="◀";$("rightSignal").textContent="▶";
@@ -1486,6 +1669,6 @@
     where(){ return { x: Math.floor(player.x / TS), y: Math.floor((player.y - 2) / TS) }; },
     phone, foodCourt, breakRoom, jobs, home, story, shift, floor, render, step, lotLife, cars:{list:CARS,open:c=>openCar(typeof c==="string"?CARS.find(x=>x.who===c):c),door:carDoor,near:()=>nearCar(),get scene(){return carScene;}}, get state(){ return state; }, get cold(){ return cold; }, get thought(){ return thought; },
     blocked, footprint, move: moveEntity, get vehicles(){ return vehicles; }, get driving(){ return driving; },
-    get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, get look(){ return playerLook; }, talk: () => action(),
+    get people(){ return npcs; }, get player(){ return player; }, get hotdogs(){ return hotdogs; }, get look(){ return playerLook; }, closet:{pick:(tab,id)=>{closetTab=closetTabs.findIndex(t=>t.id===tab);pickCloset(closetTabs[closetTab].items.findIndex(i=>i.id===id));},save:()=>saveLook(),get sel(){return draftSel;}}, talk: () => action(),
   };
 })();

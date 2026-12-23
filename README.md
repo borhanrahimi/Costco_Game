@@ -78,7 +78,7 @@ prestons-shift/
 │   ├── characters/           ← ONE FILE PER PERSON
 │   │   ├── preston.js        ← the main character (you control him)
 │   │   ├── borhan.js, mama-king.js
-│   │   ├── portraits/        ← 64x64 / 128x128 pixel-art faces
+│   │   ├── portraits/        ← 64×64 and 128×128 dialogue photos
 │   │   └── _template.js      ← copy this to make a new character
 │   ├── stations/             ← things Preston can use (food-court.js = the $1.50 hot dog)
 │   ├── sounds/               ← optional recorded voice clips
@@ -99,7 +99,7 @@ prestons-shift/
 ## Add a new character
 
 1. Copy `www/characters/_template.js` and rename it, for example `jose.js`.
-2. Change the name, role, position, look, voice and conversation.
+2. Change the name, role, position, look, voice and conversation. Add both [portrait sizes](#faces-portraits).
 3. In `www/index.html`, add a line with the other characters:
    ```html
    <script src="characters/jose.js"></script>
@@ -150,20 +150,30 @@ See [the developer guide](docs/gameplay.md) for menu artwork, saved tickets, wal
 
 ## Faces (portraits)
 
-Each character can have a pixel-art face that shows next to their lines. Make one from a photo:
+Every named character has a square dialogue portrait. Preston’s portrait also appears on the title screen. Use the same framing for everyone so faces stay aligned as speakers change.
+
+- Center the face against a slate blue-gray backdrop (`#455a70`) with soft, even light. Leave a small margin above the hair, keep the eyes about 36% down the frame and include the shoulders and upper chest.
+- Staff wear a red Costco vest over a navy polo with a small white wordmark on the viewer’s right. Visiting members wear their own clothes. The dialogue panel supplies the name and role.
+- Match the sprite’s hair, glasses, eyes, facial hair and expression to the portrait in the character’s `look`. Keep department uniforms, safety gear and Preston’s wardrobe independent of the photo.
+
+The current portraits are generated artwork. Preston, Omar, Nick, Erik, Carlos and Borhan use photo references. The remaining faces are interpretations of the characters’ game designs.
+
+Export both sizes from the same finished square image. For example, on macOS with a square PNG:
 
 ```bash
-pip3 install pillow
-python3 tools/make-portrait.py design/borhan-photo.jpg borhan --crop LEFT,TOP,SIZE
+for size in 64 128; do
+  sips -z "$size" "$size" design/jose.png --out "www/characters/portraits/jose-$size.png"
+done
 ```
 
-`--crop` is a square around the head in the photo's pixels. It writes `www/characters/portraits/borhan-64.png` and `borhan-128.png`. Then add to `borhan.js`:
+Use the character filename as the base for both paths in `jose.js`:
 
 ```js
-portrait: "characters/portraits/borhan-64.png",
+portrait: "characters/portraits/jose-64.png",
+portraitLarge: "characters/portraits/jose-128.png",
 ```
 
-Preston's was made with `--crop 150,799,879` from `design/preston-photo.jpg`. A plain light background behind the person works best.
+Run `npm test` to verify the PNG sizes and the portrait shown for each speaker. Run `npm run bundle` to refresh the standalone game.
 
 ## Edit the map
 

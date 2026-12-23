@@ -16,6 +16,15 @@ Edit files under `www/`. The browser reads those files directly. The standalone 
 3. Check the kiosk and pickup coordinates in `stations/food-court.js`. The internal pickup action is still called `hotdog` and handles the entire menu.
 4. Review `js/game.js` for handoff text, counters and boosts. Payment saves the ticket number and ordered IDs in shift state. Collection clears both. Older numbered tickets without item data use the original combo.
 
+## Add a Costco task
+
+The Costco tasks are the only missions for now. Tap the task bar at the top of the screen to open the checklist. With no task active, WORK opens it too. The regular shift jobs and the phone's Jobs app are switched off by `Game.features.shiftJobs` in `js/core.js`. Set it to `true` to bring them back. Their code, saves and checks are unchanged.
+
+1. Add an entry to `ErrandList` in `js/errands.js` with an ID, the checklist wording (`task`), the item name, a location label and a price. `grab` is the floor square where Preston picks the item up. `show` is where its display card floats.
+2. Draw it in `ErrandIcon` on the 40 × 28 grid. The phone list and the store display share the drawing.
+3. For something wearable, set `wear` to a closet category and item ID. Then add that item to `js/wardrobe.js` with `errand` set to the errand ID, so it stays locked until bought. Its `cashier` line is what Borhan says at the register.
+4. Food is paid for where it is picked up, like the chicken. Merchandise is paid for at Borhan's register.
+
 ## Before sharing
 
 Run these commands from the project root after installing dependencies with `npm ci`.

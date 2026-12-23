@@ -1,11 +1,13 @@
 // Ghetto David checks membership cards at the entrance.
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Ghetto David",
   role: "Entrance",
+  portrait: "characters/portraits/david-64.png",
+  portraitLarge: "characters/portraits/david-128.png",
   position: { x: 110, y: 84, facing: "down" },
   look: {
-    ...Outfit.staff, hair: Colors.hair[3], skin: Colors.skin[4], cap: "#1d1d22", stubble: true,
+    ...Outfit.staff, hair: Colors.hair[3], skin: Colors.skin[4], cap: "#1d1d22",
+    beard: true, friendlySmile: true, headWidthScale: .95,
   },
   voice: { pitch: 300, wave: "square" },
   conversation: [

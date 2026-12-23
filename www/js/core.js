@@ -9,6 +9,10 @@ window.Game = {
   characters: [],
   stations: [],
   vehicles: [],
+  // shiftJobs: the regular shift checklist (carts, mop, forklift pallets) and the
+  // phone's Jobs app. Off for now: Costco tasks are the only missions. Set it back
+  // to true to bring the old jobs back; their code and saves are untouched.
+  features: { shiftJobs: false },
 
   setMap(def)       { this.map = def; },
   setPlayer(def)    { this.player = def; },

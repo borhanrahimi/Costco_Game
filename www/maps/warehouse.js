@@ -729,13 +729,16 @@
     }
   }
   // The crew parks together by the exit crosswalk: Preston's Tacoma (drawn
-  // by the story), Omar's Jetta, Carlos's Gladiator and Borhan's Altima.
-  for(const x of [108,105,102,99])taken.add(x+",93");
+  // by the story), Omar's Jetta, Carlos's Gladiator, Borhan's Altima and Nick's Corvette.
+  for(const x of [108,105,102,99,96])taken.add(x+",93");
   layout.props.push(
     {type:carType("jetta","","down"),x:105,y:93},
     {type:carType("gladiator","","down"),x:102,y:93},
     {type:carType("altima","","down"),x:99,y:93},
+    {type:carType("corvette","","down"),x:96,y:93},
   );
+  // Name labels with arrows float over each crew car (drawn in game.js).
+  lot.crewCars=[{who:"Preston",x:108},{who:"Omar",x:105},{who:"Carlos",x:102},{who:"Borhan",x:99},{who:"Nick",x:96}].map(c=>({...c,y:93}));
   // South lot: a back-to-back pair, a drive aisle and a single row by the street.
   run(21,113,93,"down",{corral:13});run(21,113,97,"up",{corral:13});run(21,113,107,"down");
   run(119,189,93,"down",{accessible:4,corral:12});run(119,189,97,"up",{corral:12});run(119,189,107,"down");

@@ -1,8 +1,11 @@
 // All messages, photos and transactions are local game data.
-window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
+window.createPhone=({shift,home,jobs,errands,radio,save,toast,canvas,setState,look})=>{
   const s=shift.s,$=id=>document.getElementById(id),body=$("apps");
   const photoKey="prestons-shift-photos";
-  const names=["GPS","Messages","Bank","Schedule","Jobs","Music","Camera","Gallery","Casio"];
+  const allApps=["GPS","Messages","Bank","Schedule","Jobs","Tasks","Music","Camera","Gallery","Casio"];
+  const icons={GPS:"↗",Messages:"•••",Bank:"$",Schedule:"▦",Jobs:"✓",Tasks:"☑",Music:"♫",Camera:"◉",Gallery:"▧",Casio:"◷"};
+  // The Jobs app is hidden while the regular shift jobs are switched off (core.js).
+  const apps=()=>allApps.filter(n=>n!=="Jobs"||shift.jobsOn());
   let page="Home",chat="Mama King",preview=null,feedback="";
   let photos=[];
   try{photos=JSON.parse(localStorage.getItem(photoKey)||"[]")||[];}catch{}
@@ -48,7 +51,7 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
     body.className=name==="Home"?"tiles":"";
     const p=home.p;
     if(name==="Home"){
-      names.forEach((title,i)=>add("button",["↗","•••","$","▦","✓","♫","◉","▧","◷"][i]+"\n"+title,"appIcon",go(title)));
+      apps().forEach(title=>add("button",icons[title]+"\n"+title,"appIcon",go(title)));
     }else if(name==="GPS"){
       const map=add("canvas","","routeMap");map.width=900;map.height=810;
       const current=p.place==="store"?0:["district","window","gym","diner"].includes(p.place)?p.dest:home.road()?(p.origin??0):1;
@@ -92,6 +95,23 @@ window.createPhone=({shift,home,jobs,radio,save,toast,canvas,setState,look})=>{
       if(s.storyOn)note("Pause the July story under ID to show job markers.");
       if(s.assignment)button("Return to shift list",()=>{jobs.choose(null);close();});
       jobs.list.forEach(([n,x,y],i)=>button(n+"  ·  "+x+", "+y,()=>{jobs.choose(i);close();}));
+    }else if(name==="Tasks"){
+      // Costco task checklist: tap a task to start it, then follow the gold marker and use WORK.
+      const done=errands.list.filter(e=>errands.checked(e)).length;
+      note(done+" of "+errands.list.length+" done • Tap a task, follow the gold marker, then use WORK. Clothes are paid for at Borhan's register.");
+      if(s.errand)button("Stop current task",()=>{errands.choose(null);open(name);});
+      for(const e of errands.list){
+        const active=s.errand?.id===e.id,ticked=errands.checked(e),locked=ticked&&e.wear;
+        const row=add("button","","taskRow"+(active?" active":"")+(ticked?" done":""));
+        row.disabled=!!locked;
+        const box=document.createElement("span");box.className="taskBox";box.textContent=ticked?"✓":active?"▶":"";row.appendChild(box);
+        const pic=document.createElement("canvas");pic.width=80;pic.height=56;pic.className="errandPic";
+        ErrandIcon(pic.getContext("2d"),e.id,0,0,2);row.appendChild(pic);
+        const info=document.createElement("span");info.className="errandInfo";
+        info.textContent=e.task+"\n"+e.where+" • "+errands.money(e.price)+(active?" • In progress":locked?" • Owned":ticked?" • Done today":"");
+        row.appendChild(info);
+        row.onclick=()=>{if(!active)errands.choose(e.id);close();};
+      }
     }else if(name==="Music"){
       note("Bluetooth • Tacoma\n"+radio.title());
       button(s.disconnected?"Connect Tacoma":"Disconnect",()=>{s.disconnected=!s.disconnected;save();open(name);});

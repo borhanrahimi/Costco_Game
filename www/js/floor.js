@@ -107,10 +107,10 @@ window.createFloor = (shift,player,solid) => {
   }
   function draw(g,t){
     const s=shift.s;
-    if(!s.storyOn&&!s.assignment){
+    if(!s.storyOn&&!s.assignment&&shift.jobsOn()){
       if(player.dir!=="up")train(g);
     }
-    if(s.job===3&&!s.storyOn){
+    if(s.job===3&&!s.storyOn&&shift.jobsOn()){
       const [,x,y]=shift.target();
       g.fillStyle="#458ebacc";g.beginPath();g.ellipse(x*32+16,y*32+16,28,11,0,0,7);g.fill();
       g.fillStyle="#bdedff";g.fillRect(x*32,y*32+11,16,3);
@@ -120,7 +120,7 @@ window.createFloor = (shift,player,solid) => {
     g.strokeStyle="#f2ba30";g.lineWidth=3;g.strokeRect(110*32,71*32,80,70);
     g.fillStyle="#dba529";g.font="bold 12px monospace";g.fillText("CHARGE",110*32+14,72*32+6);
     if(!s.found){g.fillStyle="#ffbf20";g.beginPath();g.arc(40*32+16,83*32+15,6,0,7);g.fill();}
-    if(s.job>=0||s.storyOn||s.assignment){
+    if(shift.hasTarget()){
       const [,x,y]=shift.target();
       g.save();g.translate((x+.5)*32,y*32-36+4*Math.sin(t*4));
       g.fillStyle="#ffcf33";g.strokeStyle="#473519";g.beginPath();
@@ -188,7 +188,7 @@ window.createFloor = (shift,player,solid) => {
     g.restore();
   }
   let activeTicket=null, handoffStart=null;
-  function foodService(g,p,t,ticket,foodCourt){
+  function foodService(g,p,t,ticket,foodCourt,server){
     g.save();g.translate(p.x*32,p.y*32);
     if(p.type==="foodCourtTable"){
       if(p.y===57||p.x===107){
@@ -206,21 +206,24 @@ window.createFloor = (shift,player,solid) => {
       // Start the handoff at the window, even when loading a paid ticket.
       if(ticket!==activeTicket){activeTicket=ticket;handoffStart=null;}
       const near=Math.hypot(player.x-(p.x*32+34),player.y-(p.y*32+134))<110;
-      if(ticket&&near&&handoffStart===null)handoffStart=t;
+      if(ticket&&near&&handoffStart===null){handoffStart=t;Sound.bell(2);}
       const elapsed=handoffStart===null?0:t-handoffStart;
       const progress=Math.min(1,elapsed/.75);
       const slide=progress*progress*(3-2*progress);
       const reach=Math.sin(progress*Math.PI);
       g.save();g.beginPath();g.rect(6,90,57,35);g.clip();
-      Sprites.person(g,34+Math.sin(t*1.6)*6*(1-reach),137+reach*4,"down",Math.floor(t*3)%4,
-        {...Outfit.kitchen,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"});
+      Sprites.person(g,34+Math.sin(t*1.6)*6*(1-reach),(server?131:137)+reach*4,"down",Math.floor(t*3)%4,
+        server?{...server.look,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"}:{...Outfit.kitchen,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"});
       g.restore();
+      // Name him once Preston walks up for his food.
+      if(server&&near)Sprites.nameTag(g,server.name,34,ticket?68:80);
       if(ticket){
         g.fillStyle="#13342d";g.fillRect(5,77,59,14);
         g.fillStyle="#b4ffbe";g.textAlign="center";g.font="bold 10px monospace";
         g.fillText("READY "+ticket,34,88);
         const width=((shift.s.tray?.length||1)>1?100:58)*(0.72+0.28*slide);
-        const x=34-width/2,y=92+12*slide-4*reach;
+        // Slide the tray down onto the ledge so the server's face stays visible.
+        const x=34-width/2,y=92+(server?24:12)*slide-4*reach;
         g.fillStyle="#271d2255";g.fillRect(x-1,y+4,width+2,width*.7/Math.min(3,shift.s.tray?.length||1));
         foodCourt.drawTray(g,x,y,width,elapsed);
         if(progress>0&&progress<1){

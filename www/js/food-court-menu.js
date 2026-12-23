@@ -120,7 +120,7 @@ window.createFoodCourt=({shift,save,toast,setState})=>{
     $("fcPay").textContent=tray.length?"Pay "+money(total())+" • Tap membership card":"Pay";
     $("fcPay").disabled=!tray.length;
   }
-  function add(id){if(items.has(id)&&tray.length<20){tray.push(id);render();}}
+  function add(id){if(items.has(id)&&tray.length<20){tray.push(id);render();Sound.tap();}}
   function open(){tray=[];build();render();setState("foodCourt");}
   function close(){setState("play");}
   function pay(){
@@ -131,7 +131,7 @@ window.createFoodCourt=({shift,save,toast,setState})=>{
     s.ledger??=[];s.ledger.unshift(["Costco food court • "+tray.length+(tray.length===1?" item":" items"),-cost]);s.ledger=s.ledger.slice(0,32);
     s.fcOrders=(s.fcOrders||0)+1;
     s.ticket=100+((s.fcOrders-1)%899)+1;s.tray=[...tray];tray=[];
-    save();close();toast("Order "+s.ticket+" • "+money(cost)+" paid • Pick up at the left window");
+    Sound.bell(1);save();close();toast("Order "+s.ticket+" • "+money(cost)+" paid • Pick up at the left window");
     return true;
   }
   // Describe and apply what the pickup window hands over.

@@ -53,7 +53,7 @@
   #energy::-webkit-progress-bar {background:#354257}
   #energy::-webkit-progress-value {background:#6bddb1}
   .hudbtn,#dashKeys .hudbtn {border-radius:13px;font:700 13px var(--body);letter-spacing:0;border:var(--edge);background:var(--panel)}
-  #phoneBtn,#badge,#mapBtn {display:grid;justify-items:center;align-content:center;gap:1px;min-width:46px;padding:0 4px;font:750 9px var(--body)}
+  #phoneBtn,#outfitBtn,#badge,#mapBtn {display:grid;justify-items:center;align-content:center;gap:1px;min-width:46px;padding:0 4px;font:750 9px var(--body)}
   .hud svg {display:block;width:21px;height:21px;fill:none;stroke:#ffdd94;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   #task {
     top:52px;background:var(--panel);border-radius:10px;border-left:3px solid var(--gold);
@@ -80,7 +80,7 @@
   .knob {margin:-23px 0 0 -23px}
   .chatting #hud,.chatting #talkBtn {visibility:hidden}
   .dialog {left:var(--left);right:var(--right);bottom:calc(var(--bottom) + 6px);border-radius:14px;gap:10px;padding:14px 12px 26px;max-height:58dvh}
-  .dialog .portrait {width:54px;height:54px;border-radius:9px}
+  .dialog .portrait {width:clamp(64px,20vmin,84px);height:auto;aspect-ratio:1;border-radius:9px}
   .dialog .line {font-size:16px;line-height:1.35}
   #dashKeys {bottom:calc(var(--bottom) + 126px);right:var(--right);gap:5px}
   #dashKeys button {min-width:48px;font-size:15px;padding:0 8px}
@@ -108,6 +108,8 @@
   #preview {height:auto;flex:none}
   #cinema .sceneText {padding-left:var(--left);padding-right:var(--right)}
   @media (orientation:landscape) {
+    .dialog {padding:8px 12px 16px}
+    .dialog .portrait {width:clamp(54px,16dvh,76px)}
     #titleScreen {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;grid-template-rows:minmax(0,1fr)}
     .openingArt {width:min(100%,118dvh)}
     .wordmark {font-size:min(4.4vw,10.5dvh)}

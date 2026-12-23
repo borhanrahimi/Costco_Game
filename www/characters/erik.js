@@ -7,6 +7,7 @@ Game.addCharacter({
   position: { x: 96, y: 51, facing: "up" },
   look: {
     ...Outfit.supervisor,
+    eyes: "#526c80", headWidthScale: .97,
     hair: "#8a7057", skin: "#edb59d",
     sideSwept: true, friendlySmile: true, collared: true,
     shirt: "#58657b", badge: true,

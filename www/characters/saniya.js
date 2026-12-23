@@ -1,12 +1,14 @@
 // Saniya works behind the closed pharmacy counter.
-// Appearance is a placeholder until a reference is provided.
 Game.addCharacter({
   name: "Saniya",
   role: "Pharmacy",
+  portrait: "characters/portraits/saniya-64.png",
+  portraitLarge: "characters/portraits/saniya-128.png",
   employeeSince: 2024, // shows on here name badge
   position: { x: 84, y: 8, facing: "down" },
   look: {
     ...Outfit.pharmacy,
+    hoops: true, lips: "#aa5753", headWidthScale: .96,
     hair: Colors.hair[3],
     skin: Colors.skin[2],
     longHair: true,
