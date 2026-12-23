@@ -84,18 +84,13 @@ window.createPhone=({shift,home,jobs,errands,radio,save,toast,canvas,setState,lo
     }else if(name==="Bank"){
       add("div","$"+s.cash.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),"balance");note("Available balance • Preston");
       for(const [what,cash] of s.ledger||[])note(what+"    "+(cash<0?"−":"+")+"$"+Math.abs(cash).toLocaleString("en-US",Number.isInteger(cash)?{}:{minimumFractionDigits:2}));
-      if(!s.ledger?.length)note("Paychecks appear here after clock-out.");
+      if(!s.ledger?.length)note("Your transactions will appear here.");
     }else if(name==="Schedule"){
       note("Day "+s.day+" • "+(s.job<0?"Off duty":"On shift")+"\n"+shift.target()[0]);
-      const clock=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
-      for(const {name,lane,start,end,person,relief} of shift.cashiers){
-        const status=person.onBreak?"On break":person.returning?"Returning":"On duty";
-        const coverage=relief?"Relief cashier":"Lane closed";
-        note(name+" • Lane "+lane+" • "+status+"\nBreak "+clock(start)+" – "+clock(end)+" · "+coverage);
-      }
       note("LA Fitness • Evans Rd\n"+s.gym.sessions+" workouts · "+s.gym.minutes+" minutes\n"+s.gym.stage+"/3 stations · "+(s.gym.lastDay?"Last visit day "+s.gym.lastDay:"First workout pending"));
-      for(let i=0;i<5;i++)note("Day "+(s.day+i)+"     08:00 – 16:00\n"+["Front end","Receiving","Food court","Merchandising","Membership"][(s.day+i-1)%5]+" coverage");
-      note("Suggested coverage. Clock out at the office after your checklist.");
+      if(shift.jobsOn())for(let i=0;i<5;i++)note("Day "+(s.day+i)+"     08:00 – 16:00\n"+["Front end","Receiving","Food court","Merchandising","Membership"][(s.day+i-1)%5]+" coverage");
+      if(shift.jobsOn())note("Suggested coverage. Clock out at the office after your checklist.");
+      else button("Choose a Costco task",go("Tasks"));
     }else if(name==="Jobs"){
       note("Choose an assignment. Follow the gold marker and use WORK. Each pays $8. Switching resets that task.");
       if(s.storyOn)note("Pause the July story under ID to show job markers.");

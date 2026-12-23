@@ -166,6 +166,9 @@ window.Sprites = (() => {
       if (L.apron) r(15, 22, 2, 10, L.apron);
       if (L.tie) r(16, 21, 1, 7, L.tie);
       if (L.badge && !L.vest) r(15, 24, 2, 3, "#f6f1e3");
+      if(L.fittedVest && L.vest){
+        r(16,21,2,6,top);r(18,22,1,4,top);r(16,26,2,1,topD);
+      }
       if (L.vest) r(14, 24, 2, 2, "#f6f1e3");
       r(8, 31, 9, 2, pantsD);
       r(15, 19, 2, 2, shirtL);                                           // collar

@@ -170,7 +170,8 @@ window.Tiles = (() => {
     const v = Math.floor(hash(tx * 73 + ty * 151) * 4);
     const joint = (tx % 4 === 0 ? 1 : 0) + (ty % 4 === 0 ? 2 : 0);
     const stripe = c === "~" ? (tx % 3 === 0 ? 1 : 0) : 0;
-    const key = c + v + joint + stripe + (c==="walk"?":"+(tx%2)+(ty%2):"");
+    const lit = c==="." && tx%4===2 && ty%3===1;
+    const key = c + v + joint + stripe + (c==="walk"?":"+(tx%2)+(ty%2):lit?":lit":"");
     if (floorCache.has(key)) return floorCache.get(key);
     const img = canvas(TS, TS, (g, R) => {
       const seed = v * 977 + joint;
@@ -229,9 +230,17 @@ window.Tiles = (() => {
       if (v === 0) R(4, 6, 10, 3, shade(base, 1.03));            // soft sheen
       if (v === 3) R(18, 20, 7, 1, shade(base, .93));            // little scuff
       // Long, soft reflections from the dense rows of ceiling fixtures.
-      if (c === "." && v === 1){ R(13, 4, 5, 14, "rgba(255,255,246,.18)"); R(14, 6, 3, 9, "rgba(255,255,255,.22)"); }
-      if (joint & 1) R(0, 0, 1, TS, shade(base, .9));           // saw-cut joints
-      if (joint & 2) R(0, 0, TS, 1, shade(base, .9));
+      if (lit){
+        const glow=g.createRadialGradient(16,16,1,16,16,16);
+        glow.addColorStop(0,"#fffef370");glow.addColorStop(1,"#fffef300");
+        R(0,0,TS,TS,glow);
+        for(const x of [13,17]){
+          R(x,7,2,17,"#fffef42b");R(x,10,1,10,"#ffffff42");
+        }
+      }
+      // A pale edge opposite the cut keeps slab joints legible under the lights.
+      if (joint & 1){R(0,0,1,TS,shade(base,.9));R(1,0,1,TS,"#ffffff20");}
+      if (joint & 2){R(0,0,TS,1,shade(base,.9));R(0,1,TS,1,"#ffffff20");}
       if (c === "X" && (tx + ty) % 9 === 0) R(8, 14, 14, 2, "#8f8b83");
     });
     floorCache.set(key, img);
@@ -266,8 +275,24 @@ window.Tiles = (() => {
         const sx = Math.floor(hash(seed + i * 9) * 26);
         R(sx, 30 + i * 8, 4, 1, "rgba(255,255,255,.35)");
       }
-      if (upL){ R(0, 0, 3, H, "#39766e"); R(0, 0, 1, H, "#5d9b89"); for (let y = 3; y < H; y += 5) R(1, y, 1, 2, "#234d45"); }
-      if (upR){ R(29, 0, 3, H, "#39766e"); R(29, 0, 1, H, "#5d9b89"); for (let y = 3; y < H; y += 5) R(30, y, 1, 2, "#234d45"); }
+      // Recess the stock under each beam, with a picking label per bay.
+      for(const y of [6,28]){
+        R(0,y,TS,2,"#15162655");R(0,y+2,TS,2,"#15162628");
+      }
+      if(upL){
+        R(6,23,13,7,"#18233180");R(6,22,12,7,"#fff9e9");
+        R(7,23,10,1,"#374550");R(7,25,4,3,"#bc322d");
+        for(const x of [12,14,15,17])R(x,25,1,3,"#32343b");
+      }
+      for(const x of [0,29]){
+        if(!(x===0?upL:upR))continue;
+        R(x,0,3,H,"#39766e");R(x,0,1,H,"#73ae99");
+        for(let y=3;y<H;y+=5)R(x+1,y,1,2,"#234d45");
+        for(const y of [3,25])R(x+1,y,1,1,"#d6dbce");
+        // Yellow impact guard and bolted steel foot.
+        R(x,H-11,3,10,"#f8b834");R(x+2,H-11,1,10,"#ac6719");
+        R(x,H-8,3,2,"#343739");R(x,H-2,3,2,"#38484c");
+      }
     });
     objCache.set(key, img);
     return img;
@@ -285,7 +310,12 @@ window.Tiles = (() => {
         const c = pick(["#b08454", "#9a6f45", "#c9a26e", "#d9c6a0"], seed + i * 13);
         R(x, y, w, h, c); R(x, y, w, 1, shade(c, 1.25)); R(x + w - 1, y, 1, h, shade(c, .75)); R(x, y + h - 1, w, 1, shade(c, .75));
         if (w > h) R(x, y + Math.floor(h / 2) - 1, w, 2, "#e0cfa3"); else R(x + Math.floor(w / 2) - 1, y, 2, h, "#e0cfa3");
-        if (hash(seed + i) > .6) R(x + 2, y + 2, 4, 3, "#f4f1e8");
+        if (hash(s+i)>.5){
+          R(x+2,y+2,6,4,"#f4f1e8");R(x+3,y+3,4,1,"#57504c");
+          R(x+3,y+4,2,1,"#928c77");
+        }
+        if(w>h)for(const dx of [5,w-6])R(x+dx,y,1,h,"#467264");
+        if(h>w)for(const dy of [5,h-6])R(x,y+dy,w,1,"#467264");
       });
       if (hash(seed + 77) > .55){ R(2, 3, 12, 1, "rgba(255,255,255,.4)"); R(19, 22, 9, 1, "rgba(255,255,255,.35)"); }
       if (edgeT){ R(0, 0, TS, 2, "#e2742c"); R(0, 0, TS, 1, "#f5a05c"); }
@@ -757,6 +787,51 @@ window.Tiles = (() => {
     if(rotation === -90){
       const key=type+":north-up";
       if(propCache.has(key)) return propCache.get(key);
+      if(type==="membershipCounter"){
+        // East wall: keep the desk on the aisle side and print signage upright.
+        const desk=canvas(120,384,(g,R)=>{
+          R(0,0,120,384,"#e4e6e1");
+          for(let y=0;y<384;y+=48){
+            R(0,y,120,1,"#c5ccc9");R(0,y+1,120,1,"#f7faf4");
+          }
+          R(114,0,6,384,"#b1bdbd");R(113,0,1,384,"#fff");
+          R(0,0,120,4,"#a9b2b1");R(0,380,120,4,"#899696");
+          // Continuous brushed-metal fascia and a red laminate worktop.
+          R(0,58,56,322,"#b4bfbd");R(2,58,51,322,"#f9f8ef");
+          R(6,58,4,322,"#97a6ac");R(14,58,4,322,"#b2bec0");
+          R(21,58,33,322,"#ad1e31");R(24,58,29,320,"#ce3041");
+          R(24,58,1,320,"#f98275");R(54,58,4,320,"#34414e39");
+          g.textAlign="center";g.textBaseline="middle";
+          for(let i=0;i<4;i++){
+            const y=63+i*79;
+            R(0,y,54,1,"#28304145");
+            // Station number, swivel chair, terminal, keyboard and receipt printer.
+            R(84,y+6,23,16,"#243e57");g.fillStyle="#fff";
+            g.font="bold 12px Arial";g.fillText("0"+(i+1),95,y+14);
+            R(75,y+35,24,22,"#b9c2c2");R(73,y+32,24,22,"#333e48");
+            R(75,y+34,18,18,"#536270");R(94,y+31,5,24,"#1f2e3c");
+            R(28,y+20,32,23,"#25293460");R(40,y+34,5,10,"#414e59");
+            R(34,y+43,17,3,"#232d38");R(26,y+16,32,22,"#222d38");
+            R(28,y+18,28,17,"#e3f6ff");R(28,y+18,28,4,"#386288");
+            R(30,y+24,8,9,"#86adbf");R(32,y+25,4,4,"#ebbd94");
+            R(31,y+30,6,3,"#b12c40");R(40,y+25,13,2,"#658799");
+            R(40,y+29,9,1,"#658799");R(52,y+31,3,2,"#239474");
+            R(31,y+48,22,8,"#303844");
+            for(let k=0;k<3;k++)R(33,y+49+k*2,18,1,"#81909b");
+            R(28,y+61,15,12,"#323b46");R(31,y+59,9,7,"#fffef5");
+            R(32,y+61,7,1,"#848e94");R(31,y+67,10,1,"#111b26");
+          }
+          R(6,11,109,43,"#363f5044");R(4,8,109,43,"#b41930");
+          R(4,8,109,2,"#ef5a56");g.fillStyle="#fff";
+          g.font="bold 14px Arial";g.fillText("MEMBERSHIP",58,21);
+          for(const x of [16,47,78]){
+            R(x,32,23,14,x===47?"#222934":"#fffdf3");
+            R(x+2,34,14,3,"#e43945");R(x+2,38,12,1,"#5485b3");
+            R(x+2,42,18,1,"#af9655");
+          }
+        });
+        propCache.set(key,desk);return desk;
+      }
       const original=propImage(type);
       if(!original) return null;
       // Keep these aisle racks within their one-tile width; rotating the
@@ -1342,9 +1417,20 @@ window.Tiles = (() => {
           }
           R(x+9,y+13,9,3,"#fff0ce");
         }
-        R(29,9,2,14,"#758777");R(17,0,28,14,"#fdf8e9");
-        R(20,3,22,1,"#6a7569");g.font="bold 8px Arial, sans-serif";
-        g.textAlign="center";g.fillStyle="#b4302c";g.fillText("9.99",31,11);
+        // Visible carton lids behind the placard, with folded display trays.
+        for(const x of [4,32]){
+          R(x,15,27,5,"#edc982");R(x,15,27,1,"#ffdea1");
+          R(x+12,15,3,5,"#dba85f");R(x+26,15,1,5,"#986737");
+          for(const y of [20,39,58]){
+            R(x,y,27,2,"#54251c49");R(x+2,y+12,23,1,"#f19966");
+            R(x+24,y+2,2,15,"#531f1b30");
+          }
+        }
+        g.save();g.translate(-16,20); // Mount on the front carton below the rack posts.
+        R(34,2,30,16,"#1e242845");R(33,0,30,16,"#fffbed");
+        R(33,0,30,2,"#be3026");g.textAlign="center";g.fillStyle="#242931";
+        g.font="bold 5px Arial, sans-serif";g.fillText("SNACK MIX",48,7);
+        g.font="bold 9px Arial, sans-serif";g.fillText("9.99",48,15);g.restore();
       });
     }
     if(type === "clothingTable"){
