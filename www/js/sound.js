@@ -74,5 +74,77 @@ window.Sound = (() => {
     gain.gain.linearRampToValueAtTime(0,t+seconds);
     source.connect(filter).connect(gain).connect(actx.destination);source.start();
   }
-  return { noise, unlock, beep, voice, playFile, stopFile, talkStart, nextLine, backupBeep, migMig };
+  // ---- World sounds: footsteps, cart rattle, the pickup bell and store/lot ambience ----
+  let grit=null;
+  function gritBuffer(){
+    if(!grit){
+      grit=actx.createBuffer(1,Math.floor(actx.sampleRate*.5),actx.sampleRate);
+      const d=grit.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }
+    return grit;
+  }
+  // A short filtered noise burst, optionally panned and delayed.
+  function burst(at,len,type,hz,q,level,offset=0){
+    const src=actx.createBufferSource(),f=actx.createBiquadFilter(),g=actx.createGain();
+    src.buffer=gritBuffer();f.type=type;f.frequency.value=hz;f.Q.value=q;
+    g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(level,at+Math.min(.008,len/4));
+    g.gain.exponentialRampToValueAtTime(.0001,at+len);
+    src.connect(f).connect(g).connect(actx.destination);src.start(at,offset);src.stop(at+len+.02);
+  }
+  const ready=()=>actx&&actx.state==="running";
+  // Sneakers on polished concrete squeak a little; asphalt outside is a dull scuff.
+  function step(outdoor){
+    if(!ready())return;
+    const t=actx.currentTime,off=Math.random()*.4;
+    if(outdoor)burst(t,.07,"lowpass",900+Math.random()*200,.8,.05,off);
+    else{burst(t,.045,"bandpass",2200+Math.random()*500,1.4,.035,off);if(Math.random()<.12)beep(2400+Math.random()*600,.03,"sine",.006);}
+  }
+  // A train of carts: metal baskets clinking and small wheels chattering.
+  function rattle(count){
+    if(!ready())return;
+    const t=actx.currentTime,n=Math.min(4,1+Math.floor(count/3));
+    for(let i=0;i<n;i++){
+      const at=t+Math.random()*.12;
+      burst(at,.05,"bandpass",3200+Math.random()*1800,6,.03);
+      beep(1300+Math.random()*900,.04,"triangle",.008);
+    }
+    burst(t,.12,"lowpass",420,1,.03,Math.random()*.3);
+  }
+  // Counter service bell: a bright strike with a long shimmering tail.
+  function bell(times=2){
+    if(!ready())return;
+    for(let k=0;k<times;k++){
+      const t=actx.currentTime+k*.22;
+      for(const [m,v] of [[1,.05],[2.76,.02],[5.4,.008]]){
+        const o=actx.createOscillator(),g=actx.createGain();
+        o.type="sine";o.frequency.value=1760*m;
+        g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+1.1/m+.3);
+        o.connect(g).connect(actx.destination);o.start(t);o.stop(t+1.5);
+      }
+    }
+  }
+  // Store PA "ding-dong" before an announcement nobody listens to.
+  function chime(){
+    if(!ready())return;
+    [[659,0],[523,.42]].forEach(([f,d])=>{
+      const t=actx.currentTime+d,o=actx.createOscillator(),g=actx.createGain();
+      o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.03,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+1.2);
+      o.connect(g).connect(actx.destination);o.start(t);o.stop(t+1.3);
+    });
+  }
+  // Register scanner beep from a nearby lane.
+  const scan=()=>{if(ready())beep(1850+Math.random()*80,.07,"square",.006);};
+  // Kiosk touchscreen tap.
+  const tap=()=>{if(ready())beep(1250,.035,"sine",.03);};
+  // A car rolling past in the lot: a low swell that fades out.
+  function whoosh(level=.03){
+    if(!ready())return;
+    const t=actx.currentTime,src=actx.createBufferSource(),f=actx.createBiquadFilter(),g=actx.createGain();
+    src.buffer=gritBuffer();src.loop=true;f.type="lowpass";f.frequency.setValueAtTime(240,t);f.frequency.linearRampToValueAtTime(520,t+1);f.frequency.linearRampToValueAtTime(220,t+2.2);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level,t+1);g.gain.linearRampToValueAtTime(.0001,t+2.4);
+    src.connect(f).connect(g).connect(actx.destination);src.start(t);src.stop(t+2.5);
+  }
+  return { noise, unlock, beep, voice, playFile, stopFile, talkStart, nextLine, backupBeep, migMig,
+    step, rattle, bell, chime, scan, tap, whoosh };
 })();

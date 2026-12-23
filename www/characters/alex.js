@@ -1,7 +1,9 @@
-// Alex (Short Alex) keeps the food court tables clean.
+// Alex (Short Alex) works the food court pickup window: he hands Preston every order.
+// servesAt keeps him behind the counter instead of on the floor.
 Game.addCharacter({
   name: "Alex",
-  role: "Food court",
+  role: "Food court • Pickup window",
+  servesAt: "pickup",
   portrait: "characters/portraits/alex-64.png",
   portraitLarge: "characters/portraits/alex-128.png",
   position: { x: 110, y: 55, facing: "up" },

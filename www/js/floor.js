@@ -188,7 +188,7 @@ window.createFloor = (shift,player,solid) => {
     g.restore();
   }
   let activeTicket=null, handoffStart=null;
-  function foodService(g,p,t,ticket,foodCourt){
+  function foodService(g,p,t,ticket,foodCourt,server){
     g.save();g.translate(p.x*32,p.y*32);
     if(p.type==="foodCourtTable"){
       if(p.y===57||p.x===107){
@@ -206,21 +206,24 @@ window.createFloor = (shift,player,solid) => {
       // Start the handoff at the window, even when loading a paid ticket.
       if(ticket!==activeTicket){activeTicket=ticket;handoffStart=null;}
       const near=Math.hypot(player.x-(p.x*32+34),player.y-(p.y*32+134))<110;
-      if(ticket&&near&&handoffStart===null)handoffStart=t;
+      if(ticket&&near&&handoffStart===null){handoffStart=t;Sound.bell(2);}
       const elapsed=handoffStart===null?0:t-handoffStart;
       const progress=Math.min(1,elapsed/.75);
       const slide=progress*progress*(3-2*progress);
       const reach=Math.sin(progress*Math.PI);
       g.save();g.beginPath();g.rect(6,90,57,35);g.clip();
-      Sprites.person(g,34+Math.sin(t*1.6)*6*(1-reach),137+reach*4,"down",Math.floor(t*3)%4,
-        {...Outfit.kitchen,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"});
+      Sprites.person(g,34+Math.sin(t*1.6)*6*(1-reach),(server?131:137)+reach*4,"down",Math.floor(t*3)%4,
+        server?{...server.look,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"}:{...Outfit.kitchen,blink:t%3<.14,cap:"#fffdf4",apron:"#c22834"});
       g.restore();
+      // Name him once Preston walks up for his food.
+      if(server&&near)Sprites.nameTag(g,server.name,34,ticket?68:80);
       if(ticket){
         g.fillStyle="#13342d";g.fillRect(5,77,59,14);
         g.fillStyle="#b4ffbe";g.textAlign="center";g.font="bold 10px monospace";
         g.fillText("READY "+ticket,34,88);
         const width=((shift.s.tray?.length||1)>1?100:58)*(0.72+0.28*slide);
-        const x=34-width/2,y=92+12*slide-4*reach;
+        // Slide the tray down onto the ledge so the server's face stays visible.
+        const x=34-width/2,y=92+(server?24:12)*slide-4*reach;
         g.fillStyle="#271d2255";g.fillRect(x-1,y+4,width+2,width*.7/Math.min(3,shift.s.tray?.length||1));
         foodCourt.drawTray(g,x,y,width,elapsed);
         if(progress>0&&progress<1){

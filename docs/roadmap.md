@@ -73,6 +73,20 @@ Add one person per update as their details become available. Start with the depa
 
 **Next change.** Decide whether Preston can ride along with a friend after a shift. Keep the Tacoma as the only car he drives.
 
+### Later · Invite-only access
+
+**Goal.** Only invited friends can play. Anyone without an invite never reaches the game, even if they find the link or the file.
+
+**iPhone (recommended first).** Ship through TestFlight. Apple only installs the build for people you invite by email or with a capped public link you can switch off. Add up to 100 internal testers or 10,000 external testers, and remove anyone at any time. This needs an Apple Developer account and no server.
+
+**Web version.** Do not share `dist/prestons-shift.html` directly, because anyone can forward a file. Host the game behind a sign-in layer instead:
+
+- Put the site behind an access gate such as Cloudflare Access, using its free tier for small groups, or a small server with its own login. Allow only listed email addresses, or send one-time invite links that expire.
+- Check access on the server before sending any game files. A password check written in the game's own JavaScript is not security, because anyone can read it.
+- Keep a list of invited players with a way to revoke an invite. Give each friend a personal invite so one forwarded link cannot let in strangers.
+
+**Decide before building.** Choose TestFlight only, the web only or both. Choose who can send invites. Choose whether invites expire.
+
 ## Maintaining this record
 
 When an upgrade ships, move its behavior into the playable description and link the relevant test or play instructions. When a decision changes, update the table and the [README](../README.md) together. Keep unconfirmed ideas in proposed work.

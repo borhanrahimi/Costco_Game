@@ -2,12 +2,14 @@
 // side-view stops. Top-down cars face up and are centred on (0,0).
 // Preston: lifted gray Toyota Tacoma. Omar: gray VW Jetta.
 // Borhan: white 2013 Nissan Altima. Carlos: black Jeep Gladiator Mojave.
+// Nick: gray mid-engine Corvette.
 window.CarArt = (() => {
   const MODELS = {
     jetta:     { kind:"sedan", paint:"#8b9298", trim:"#2a2f35", w:30, l:64, badge:"vw" },
     altima:    { kind:"sedan", paint:"#eceee9", trim:"#30363c", w:31, l:66, badge:"nissan" },
     tacoma:    { kind:"pickup", paint:"#8d9499", trim:"#22272c", w:36, l:90, badge:"toyota", lifted:true },
     gladiator: { kind:"pickup", paint:"#1d2024", trim:"#0d0f12", w:35, l:88, badge:"jeep" },
+    corvette:  { kind:"sports", paint:"#6f767d", trim:"#15181b", w:33, l:68, badge:"vette" },
     sedan:     { kind:"sedan", paint:"#426791", trim:"#2a2f35", w:30, l:64 },
     suv:       { kind:"suv", paint:"#a7afb6", trim:"#2a2f35", w:33, l:70 },
     pickup:    { kind:"pickup", paint:"#ab3a38", trim:"#2a2f35", w:34, l:84 },
@@ -28,7 +30,7 @@ window.CarArt = (() => {
     const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
     // Ground shadow and tyres that peek past the body.
     if (!opts.noShadow) rr(-hw + 2, -hl + 4, W + 3, L, 9, "rgba(10,14,20,.38)");
-    const tyre = m.lifted ? 8 : m.kind === "pickup" ? 5 : 3;
+    const tyre = m.lifted ? 8 : m.kind === "pickup" ? 5 : m.kind === "sports" ? 4 : 3;
     for (const sy of [-hl + L * .2, hl - L * .2]) for (const sx of [-1, 1])
       rr(sx < 0 ? -hw - tyre + 2 : hw - 2, sy - 7, tyre, 14, 2, "#111418");
     // Body with a soft side-to-side roll so it reads as rounded sheet metal.
@@ -63,6 +65,30 @@ window.CarArt = (() => {
       rect(-hw + 3, hl - 4, W - 6, 4, "#0b0c0e");
       for (const sx of [-hw + 2, hw - 6]) rect(sx, hl - 6, 4, 4, opts.brake ? "#ff2a1d" : "#9d2722");
       for (const sx of [-hw - 3, hw]) rect(sx, -hl + 27, 3, 4, "#0f1113"); // mirrors
+    } else if (m.kind === "sports"){
+      // Mid-engine Corvette: low pointed nose, cockpit pushed forward, glass engine
+      // cover behind the seats and wide rear haunches with side intakes.
+      poly(body, -hw + 6, -hl, hw - 6, -hl, hw - 1, -hl + 12, hw, hl - 8, hw - 3, hl, -hw + 3, hl, -hw, hl - 8, -hw + 1, -hl + 12);
+      rect(-hw + 6, -hl, W - 12, 2, m.trim);                                   // front splitter
+      for (const sx of [-1, 1])                                                // slim swept headlights
+        poly(opts.lights ? "#fffbe0" : "#dfe6e8", sx * (hw - 2), -hl + 10, sx * (hw - 9), -hl + 3, sx * (hw - 11), -hl + 5, sx * (hw - 4), -hl + 12);
+      rr(-hw + 6, -hl + 5, W - 12, 17, 4, light);                              // frunk lid
+      rect(-5, -hl + 12, 10, 3, shade(paint, .6));                            // hood vent
+      rect(-1, -hl + 3, 2, 2, "#d23b2b");                                     // crossed-flags badge
+      const ws = -hl + 23;
+      const glassFill = g.createLinearGradient(0, ws, 0, ws + 9);
+      glassFill.addColorStop(0, "#5a7b8d"); glassFill.addColorStop(1, "#1a2834");
+      poly(glassFill, -hw + 5, ws + 8, hw - 5, ws + 8, hw - 9, ws, -hw + 9, ws);  // windshield
+      rect(-hw + 9, ws + 1, 5, 1, "rgba(255,255,255,.45)");
+      rr(-hw + 6, ws + 8, W - 12, 11, 3, m.trim);                             // black targa roof
+      for (const sx of [-hw - 2, hw]) rect(sx, ws + 3, 2, 3, dark);            // mirrors
+      for (const sx of [-hw, hw - 3]) rect(sx, ws + 13, 3, 11, m.trim);        // side intakes
+      rr(-hw + 7, ws + 20, W - 14, 13, 2, "#26343f");                         // engine glass
+      for (let i = 0; i < 4; i++) rect(-hw + 9, ws + 22 + i * 3, W - 18, 1, "#131c24");
+      rr(-hw + 4, hl - 14, W - 8, 9, 2, light);                               // rear deck
+      rect(-hw + 3, hl - 6, W - 6, 2, m.trim);                                // spoiler
+      for (const sx of [-1, 1]) rect(sx < 0 ? -hw + 2 : hw - 10, hl - 3, 8, 2, opts.brake ? "#ff2a1d" : "#a32a28");
+      for (const ex of [-6, -3, 1, 4]) rect(ex, hl - 1, 2, 2, "#9aa1a6");     // quad exhaust
     } else {
       const nose = m.kind === "suv" ? 12 : 16, glass = m.kind === "suv" ? 7 : 9;
       rr(-hw, -hl, W, L, [10, 10, 8, 8], body);
